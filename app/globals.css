@@ -1819,3 +1819,13 @@ tbody tr:hover {
 .product-label .barcode-preview img { width: 100%; height: var(--label-barcode-height, 11mm); object-fit: contain; }
 .product-label .barcode-preview code { display: block; color: #000; font-family: Arial, sans-serif; font-size: 9pt; letter-spacing: 0; overflow-wrap: anywhere; }
 .product-label .label-name { text-transform: uppercase; font-size: var(--label-name-size, 11pt); }
+
+.jewellery-qr-label { gap: 1mm; padding: 2mm; }
+.label-company { font: bold 11pt Arial,sans-serif; }
+.label-qr-body { display:flex; align-items:center; justify-content:center; gap:3mm; width:100%; min-width:0; }
+.label-qr-body > img { width:24mm; height:24mm; flex-shrink:0; object-fit:contain; }
+.label-qr-details { text-align:left; min-width:0; font: 11pt Arial,sans-serif; }
+.label-sku { overflow-wrap:anywhere; }
+.label-order-pending { font-size:8pt; }
+.jewellery-qr-label .label-name { font-size:11pt; margin-top:1mm; }
+@media print { .label-order-pending { display:none; } }

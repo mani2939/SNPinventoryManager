@@ -186,6 +186,8 @@ export function ProductForm({ initial }: { initial?: Product }) {
     reservation.unit_gbp === totals.unit_gbp;
   const labelProduct = {
     id: initial?.id,
+    entry_date: form.entry_date,
+    order_number: initial?.entry_date === form.entry_date && initial?.vendor_id === form.vendor_id ? initial?.order_number : undefined,
     item_name: form.item_name.trim(),
     retail_gbp: totals.retail_gbp,
     sku: initial?.sku || (reservationReady ? reservation!.sku : null),
@@ -193,6 +195,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
       initial?.barcode_svg || (reservationReady ? reservation!.barcode_svg : null),
   };
   const canPrint =
+    !!labelProduct.order_number &&
     !!labelProduct.sku &&
     !!labelProduct.barcode_svg &&
     !!labelProduct.item_name &&

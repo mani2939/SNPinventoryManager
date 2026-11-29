@@ -19,6 +19,7 @@ type Demo = {
   settings: Settings;
   products: Product[];
   reservations: SkuReservation[];
+  vendorOrders?: {vendor_id:string; purchase_date:string; order_number:number}[];
 };
 const demoFile = path.join(process.cwd(), ".demo-data", "data.json");
 let queue: Promise<unknown> = Promise.resolve();
@@ -413,6 +414,14 @@ export async function saveProduct(
           "This photo belongs to another product. Upload it again.",
           409,
         );
+      d.vendorOrders ||= [];
+      const month = input.entry_date.slice(0,7);
+      let order = d.vendorOrders.find(o => o.vendor_id === input.vendor_id && o.purchase_date === input.entry_date);
+      if (!order) {
+        order = {vendor_id:input.vendor_id,purchase_date:input.entry_date,order_number:1+Math.max(0,...d.vendorOrders.filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number))};
+        d.vendorOrders.push(order);
+      }
+      const order_number = order.order_number;
       const now = new Date().toISOString();
       if (id) {
         const index = d.products.findIndex((p) => p.id === id);
@@ -426,6 +435,7 @@ export async function saveProduct(
         const p = {
           ...d.products[index],
           ...values,
+          order_number,
           ...pricing,
           sku,
           barcode_svg,
@@ -439,6 +449,7 @@ export async function saveProduct(
       reservation.redeemed = true;
       const p = {
         ...values,
+        order_number,
         ...pricing,
         sku,
         barcode_svg,

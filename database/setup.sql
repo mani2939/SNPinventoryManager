@@ -295,4 +295,38 @@ select 'schema verified' as schema_status,current_database() as database_name,cu
  (select count(*) from public.product_types where active) as active_product_types,
  (select count(*) from public.products where sku is null or barcode_svg is null) as products_needing_sku_backfill;
 
+-- Shared monthly order number for each vendor/purchase date. Never reuse deleted orders.
+create table if not exists public.vendor_orders (
+ vendor_id uuid not null references public.vendors(id),
+ purchase_date date not null,
+ order_month date not null,
+ order_number integer not null check(order_number > 0),
+ primary key(vendor_id,purchase_date), unique(order_month,order_number)
+);
+alter table public.vendor_orders enable row level security;
+revoke all on public.vendor_orders from public;
+alter table public.products add column if not exists order_number integer;
+create or replace function public.assign_vendor_order() returns trigger language plpgsql set search_path=public as $$
+declare m date; n integer;
+begin
+ m:=date_trunc('month',new.entry_date)::date;
+ perform pg_advisory_xact_lock(1946955345,(extract(year from m)::int*12+extract(month from m)::int));
+ select order_number into n from public.vendor_orders where vendor_id=new.vendor_id and purchase_date=new.entry_date;
+ if n is null then
+  select coalesce(max(order_number),0)+1 into n from public.vendor_orders where order_month=m;
+  insert into public.vendor_orders values(new.vendor_id,new.entry_date,m,n);
+ end if;
+ new.order_number:=n;
+ return new;
+end $$;
+drop trigger if exists product_order_assignment on public.products;
+create trigger product_order_assignment before insert or update on public.products for each row execute function public.assign_vendor_order();
+revoke all on function public.assign_vendor_order() from public;
+-- Existing products receive deterministic order numbers; reruns preserve allocated numbers.
+do $$ declare p record; begin
+ for p in select id from public.products where order_number is null order by entry_date,created_at,id loop
+  update public.products set order_number=null where id=p.id;
+ end loop;
+end $$;
+
 COMMIT;

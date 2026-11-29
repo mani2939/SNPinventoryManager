@@ -64,7 +64,7 @@ Then run:
 npm run dev
 ```
 
-Open http://localhost:3000 and sign in with **SNPAdmin / SNPRocks**. Add vendors with unique codes and an exchange rate in Settings before entering products; configure your product types there too. Local demo data and photos live under `.demo-data/`; no sample inventory is preloaded. This mode is disabled when `NODE_ENV=production` or `VERCEL` is set. It is not production persistence.
+Open http://localhost:3000 and sign in with your configured inventory account. Add vendors with unique codes and an exchange rate in Settings before entering products; configure your product types there too. Local demo data and photos live under `.demo-data/`; no sample inventory is preloaded. This mode is disabled when `NODE_ENV=production` or `VERCEL` is set. It is not production persistence.
 
 For real services, copy `.env.example` to `.env.local`, supply the values described below, and set `DEMO_MODE=false`.
 
@@ -150,7 +150,7 @@ The app checks uploaded object size, content type and WebP signature before acce
 npm run password:hash
 ```
 
-When prompted, enter **SNPRocks** to use the requested password. Paste the generated `salt:hash` into `ADMIN_PASSWORD_HASH`. Set `ADMIN_USERNAME=SNPAdmin`.
+Enter your chosen password when prompted. Paste the generated `salt:hash` into `ADMIN_PASSWORD_HASH` and configure `ADMIN_USERNAME`.
 
 Generate a separate session secret:
 
@@ -177,9 +177,9 @@ A request summary with status 500 does not contain the server exception. Check t
 | Variable | Required value |
 | --- | --- |
 | `DATABASE_URL` | Owner-role Neon connection string, enabled for Production |
-| `ADMIN_PASSWORD_HASH` | The **salt:hash output** from `npm run password:hash`; enter SNPRocks at its prompt, not directly into this environment variable |
+| `ADMIN_PASSWORD_HASH` | The **salt:hash output** from `npm run password:hash`; enter your chosen password at its prompt, not directly into this environment variable |
 | `SESSION_SECRET` | A random secret, at least 32 characters; generate with `openssl rand -hex 32` |
-| `ADMIN_USERNAME` | SNPAdmin (also the default if omitted) |
+| `ADMIN_USERNAME` | Your configured inventory username |
 
 Set these values in the project's **Production environment**, then redeploy. Connecting Neon supplies the database URL; it does not configure the password hash or session secret. These variables must be available to the build and runtime.
 
@@ -305,3 +305,7 @@ The browser suite covers sign-in, auth rejection, settings, photo upload, create
 - [ZXing browser scanner](https://github.com/zxing-js/browser)
 - [PeaSoup S3 integration example](https://peasoup.cloud/docs/openmediavault/)
 - [Vercel Next.js deployment](https://vercel.com/docs/frameworks/full-stack/nextjs)
+
+## Jewellery QR labels
+
+Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU text, a month–rounded retail–order code, and the item name. For example, `11-04-08` means November, £3.20 rounded up to £4, and order 8. Whole-pound prices remain unchanged. Orders are grouped by vendor and purchase date; their sequence is shared across vendors within each calendar year/month and starts at 1 each new month. Order numbers are allocated when saving, retained after deletion, and padded to at least two digits. Save a new product before printing its order code. Existing products receive order numbers by purchase date during migration.
