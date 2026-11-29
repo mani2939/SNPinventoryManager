@@ -37,6 +37,7 @@ export type Product = PricingInput & {
 };
 
 export type SkuReservation = {
+  product_id?: string;
   token: string;
   sku: string;
   barcode_svg: string;

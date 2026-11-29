@@ -20,7 +20,7 @@ async function main() {
       const sku = buildSku(p.pseudo_code, p.unit_gbp, (start + n) % 1000),
         svg = generateBarcode(sku);
       const result = await sql.query(
-        `with reserved as (insert into sku_reservations(sku,vendor_id,unit_gbp,exchange_rate,barcode_svg,redeemed) values($1,$2,$3,$4,$5,true) on conflict(sku) do nothing returning *) update products p set sku=r.sku,barcode_svg=r.barcode_svg from reserved r where p.id=$6 and p.sku is null returning p.id`,
+        `with reserved as (insert into sku_reservations(sku,vendor_id,unit_gbp,exchange_rate,barcode_svg,redeemed,product_id) values($1,$2,$3,$4,$5,true,$6) on conflict(sku) do nothing returning *) update products p set sku=r.sku,barcode_svg=r.barcode_svg from reserved r where p.id=$6 and p.sku is null returning p.id`,
         [sku, p.vendor_id, p.unit_gbp, p.exchange_rate, svg, p.id],
       );
       if (result.length) {

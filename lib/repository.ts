@@ -6,9 +6,9 @@ import { query } from "./database";
 import { demoMode } from "./auth";
 import { HttpError } from "./http";
 import { calculatePricing } from "./pricing";
-import { buildSku, anonymousVendorCode } from "./sku";
+import { buildSku, encodePrice, anonymousVendorCode } from "./sku";
 import { generateBarcode } from "./barcode";
-import { reserveSkuSql, saveNewProductSql } from "./product-sql";
+import { reserveSkuSql, saveNewProductSql, updateProductSkuSql } from "./product-sql";
 import { productFilter, inventorySummarySql, summarizeInventory, type ProductFilters } from "./inventory-summary";
 import type { Product, ProductType, Settings, Vendor, SkuReservation, InventoryTotals } from "./types";
 import type { productSchema, reservationSchema } from "./validation";
@@ -211,6 +211,8 @@ export type Filters = ProductFilters;
 export async function listProducts(f: Filters, all = false) {
   if (demoMode()) {
     const d = await readDemo();
+    const alias=f.sku ? d.reservations.find(r=>r.sku===f.sku)?.product_id : undefined;
+    if(alias)f={...f,sku:d.products.find(p=>p.id===alias)?.sku||f.sku};
     const rows = d.products
       .filter(
         (p) =>
@@ -238,6 +240,10 @@ export async function listProducts(f: Filters, all = false) {
       count: rows.length,
       totals: summarizeInventory(rows),
     };
+  }
+  if(f.sku) {
+    const alias=await query<{sku:string}>("select p.sku from products p join sku_reservations r on r.product_id=p.id where r.sku=$1",[f.sku]);
+    if(alias[0])f={...f,sku:alias[0].sku};
   }
   const { params, clause } = productFilter(f);
   const [rows, summary] = await Promise.all([
@@ -276,13 +282,13 @@ async function getReservation(token: string): Promise<SkuReservation | null> {
   );
   return r[0] ? reservationRow(r[0]) : null;
 }
-export async function reserveSku(input: z.infer<typeof reservationSchema>) {
+export async function reserveSku(input: z.infer<typeof reservationSchema>, savedRate?: number) {
   const { vendors, settings } = await getConfig();
   const vendor = vendors.find((v) => v.id === input.vendor_id && v.active);
   if (!vendor) throw new HttpError("Select an active vendor.");
-  if (!settings.exchange_rate)
+  if (!(savedRate || settings.exchange_rate))
     throw new HttpError("Set your exchange rate first.");
-  const rate = settings.exchange_rate;
+  const rate = savedRate || settings.exchange_rate!;
   const unit = calculatePricing({ ...input, exchange_rate: rate }).unit_gbp;
   const start = randomInt(1000);
   if (demoMode())
@@ -361,7 +367,7 @@ export async function saveProduct(
     if (!type || (!type.active && old?.product_type_id !== type.id))
       throw new HttpError("Select an active product type.");
   }
-  const reserved =
+  let reserved =
     !old?.sku && input.sku_token ? await getReservation(input.sku_token) : null;
   if (!old?.sku && !reserved)
     throw new HttpError("Generate the SKU and barcode before saving.");
@@ -369,6 +375,10 @@ export async function saveProduct(
     throw new HttpError("The vendor code changed. Refresh the entry and generate a new barcode.",409);
   const rate = old?.exchange_rate || reserved!.exchange_rate;
   const pricing = calculatePricing({ ...input, exchange_rate: rate });
+  if (old?.sku && (old.sku.split("-")[1] !== encodePrice(pricing.unit_gbp) || old.vendor_id !== input.vendor_id)) {
+    reserved = await reserveSku(input, rate);
+  }
+
   if (
     reserved &&
     (reserved.vendor_id !== input.vendor_id ||
@@ -381,8 +391,8 @@ export async function saveProduct(
     );
   const { updated_at, sku_token, ...fields } = input;
   const values = { ...fields, exchange_rate: rate };
-  const sku = old?.sku || reserved!.sku;
-  const barcode_svg = old?.barcode_svg || reserved!.barcode_svg;
+  const sku = reserved?.sku || old!.sku!;
+  const barcode_svg = reserved?.barcode_svg || old!.barcode_svg;
   if (demoMode())
     return mutateDemo((d) => {
       const reservation = reserved
@@ -431,7 +441,9 @@ export async function saveProduct(
             "This product changed. Refresh and try again.",
             409,
           );
-        if (reservation) reservation.redeemed = true;
+        if (reservation) { reservation.redeemed = true; reservation.product_id = id; }
+        const previous = d.reservations.find(r=>r.sku===d.products[index].sku);
+        if(previous)previous.product_id=id;
         const p = {
           ...d.products[index],
           ...values,
@@ -457,6 +469,7 @@ export async function saveProduct(
         created_at: now,
         updated_at: now,
       };
+      reservation.product_id=p.id;
       d.products.push(p);
       return p;
     });
@@ -474,7 +487,9 @@ export async function saveProduct(
   ];
   let rows: Record<string, unknown>[];
   try {
-    if (id) {
+    if (id && reserved) {
+      rows = await query<Record<string, unknown>>(updateProductSkuSql,[...params,id,updated_at || null,fields.product_type_id,reserved.token,pricing.unit_gbp]);
+    } else if (id) {
       rows = await query<Record<string, unknown>>(
         "update products set item_name=$1,description=$2,vendor_id=$3,entry_date=$4,price_inr=$5,quantity=$6,discount_percent=$7,shipping_percent=$8,exchange_rate=$9,photo_key=$10,product_type_id=$13 where id=$11 and updated_at=$12 returning *",
         [...params, id, updated_at || null,fields.product_type_id],

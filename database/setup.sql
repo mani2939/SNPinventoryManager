@@ -329,4 +329,22 @@ do $$ declare p record; begin
  end loop;
 end $$;
 
+
+-- Retain prior SKUs as aliases when a saved cost produces a new identity.
+alter table public.sku_reservations add column if not exists product_id uuid references public.products(id) on delete set null;
+create index if not exists sku_reservations_product_idx on public.sku_reservations(product_id);
+update public.sku_reservations r set product_id=p.id from public.products p where p.sku=r.sku and r.product_id is distinct from p.id;
+create or replace function public.protect_product_identity() returns trigger language plpgsql set search_path=public as $$
+begin
+ if new.sku is null or new.barcode_svg is null then raise exception 'A reserved SKU and barcode are required'; end if;
+ if TG_OP='UPDATE' and (new.sku is distinct from old.sku or new.barcode_svg is distinct from old.barcode_svg) then
+  if not exists(select 1 from public.sku_reservations r where r.sku=new.sku and r.redeemed and r.product_id=new.id and r.vendor_id=new.vendor_id and r.unit_gbp=new.unit_gbp and r.exchange_rate=new.exchange_rate and r.barcode_svg=new.barcode_svg) then
+   raise exception 'SKU changes require a claimed reservation matching the saved cost' using errcode='23514';
+  end if;
+ end if;
+ update public.sku_reservations set product_id=new.id where sku=new.sku and (product_id is null or product_id=new.id);
+ return new;
+end $$;
+drop trigger if exists product_identity_guard on public.products;
+create trigger product_identity_guard after insert or update on public.products for each row execute function public.protect_product_identity();
 COMMIT;
