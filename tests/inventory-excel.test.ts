@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import ExcelJS from 'exceljs';
+import {inventoryWorkbook} from '../lib/inventory-excel';
+import type {Product} from '../lib/types';
+test('Excel includes all matching rows, typed amounts, SKU, QR/barcode images and monthly codes',async()=>{
+ const products=Array.from({length:30},(_,i)=>({id:String(i),item_name:i===0?'=HYPERLINK("https://example.com")':'Studs',description:'Jewellery',sku:'EJA-BAZDD-008',entry_date:'2026-11-03',retail_gbp:3.2,order_number:8,quantity:2,price_inr:100,exchange_rate:100,discount_percent:0,shipping_percent:0,total_before_discount:200,total_after_discount:200,shipping_amount:0,final_total_inr:200,batch_gbp:2,unit_gbp:1,vendors:{name:'Vendor A'},product_types:{name:'Studs'}} as Product));
+ const workbook=await inventoryWorkbook(products,{vendor:'selected-vendor',from:'2026-11-01',page:2});
+ const buffer=await workbook.xlsx.writeBuffer();
+ const loaded=new ExcelJS.Workbook();await loaded.xlsx.load(buffer);
+ const sheet=loaded.getWorksheet('Products')!;
+ assert.equal(sheet.rowCount,31);
+ const headers=sheet.getRow(1).values as string[];
+ const cell=(label:string,row=2)=>sheet.getRow(row).getCell(headers.indexOf(label));
+ assert.equal(cell('SKU').value,'EJA-BAZDD-008');
+ assert.equal(cell('Month–retail–order code').value,'11-04-08');
+ assert.equal(cell('Retail per piece GBP').value,3.2);
+ assert.equal(cell('Retail value GBP').value,6.4);
+ assert.equal(cell('Vendor').value,'Vendor A');
+ assert.equal(cell('Product ID',31).value,'29');
+ assert.equal(cell('Item name').type,ExcelJS.ValueType.String);
+ assert.ok(cell('Purchase date').value instanceof Date);
+ assert.equal(sheet.getImages().length,60);
+ assert.ok(sheet.autoFilter);
+ assert.equal(sheet.views[0].state,'frozen');
+ assert.equal(loaded.getWorksheet('Filters')!.getCell('B3').value,'selected-vendor');
+});
+test('empty exports retain headings and filter context',async()=>{
+ const book=await inventoryWorkbook([],{page:1});
+ const sheet=book.getWorksheet('Products')!;
+ assert.equal(sheet.rowCount,1);assert.equal(sheet.getImages().length,0);
+ assert.equal(book.getWorksheet('Filters')!.getCell('B7').value,0);
+});

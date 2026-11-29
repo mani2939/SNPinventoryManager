@@ -208,7 +208,7 @@ export async function setRate(exchange_rate: number) {
   return { id: 1, exchange_rate: Number(r[0].exchange_rate) };
 }
 export type Filters = ProductFilters;
-export async function listProducts(f: Filters) {
+export async function listProducts(f: Filters, all = false) {
   if (demoMode()) {
     const d = await readDemo();
     const rows = d.products
@@ -226,7 +226,7 @@ export async function listProducts(f: Filters) {
       );
     return {
       products: rows
-        .slice((f.page - 1) * 25, f.page * 25)
+        .slice(all ? 0 : (f.page - 1) * 25, all ? undefined : f.page * 25)
         .map((p) => ({
           ...p,
           vendors: {
@@ -242,8 +242,8 @@ export async function listProducts(f: Filters) {
   const { params, clause } = productFilter(f);
   const [rows, summary] = await Promise.all([
     query<Record<string, unknown>>(
-      `select p.*,v.name as vendor_name,t.name as product_type_name from products p join vendors v on v.id=p.vendor_id left join product_types t on t.id=p.product_type_id ${clause} order by p.entry_date desc,p.created_at desc,p.id limit 25 offset $${params.length + 1}`,
-      [...params, (f.page - 1) * 25],
+      `select p.*,v.name as vendor_name,t.name as product_type_name from products p join vendors v on v.id=p.vendor_id left join product_types t on t.id=p.product_type_id ${clause} order by p.entry_date desc,p.created_at desc,p.id ${all ? "" : `limit 25 offset $${params.length + 1}`}`,
+      all ? params : [...params, (f.page - 1) * 25],
     ),
     query<Record<string, string>>(
       inventorySummarySql(clause),
