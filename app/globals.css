@@ -1829,3 +1829,7 @@ tbody tr:hover {
 .label-order-pending { font-size:8pt; }
 .jewellery-qr-label .label-name { font-size:11pt; margin-top:1mm; }
 @media print { .label-order-pending { display:none; } }
+
+.register-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+
+.inventory-card .table-title { gap:16px; flex-wrap:wrap; }

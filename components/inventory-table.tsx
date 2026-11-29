@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  Download,
   Plus,
   SlidersHorizontal,
   Gem,
@@ -28,6 +29,7 @@ const financialTotals = [
   ["retail_value_gbp", "Retail value", "GBP"],
 ] as const;
 export function InventoryTable() {
+  const [exporting,setExporting]=useState(false);
   const [rows, setRows] = useState<Product[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [count, setCount] = useState(0);
@@ -91,6 +93,19 @@ export function InventoryTable() {
       });
     return () => controller.abort();
   }, [page, vendor, from, to, sku, refresh]);
+  async function downloadExcel() {
+    setExporting(true); setError("");
+    try {
+      const q=new URLSearchParams();
+      if(vendor)q.set("vendor",vendor); if(from)q.set("from",from); if(to)q.set("to",to); if(sku)q.set("sku",sku);
+      const response=await fetch(`/api/products/export?${q}`,{cache:"no-store"});
+      if(!response.ok){const error=await response.json();throw new Error(error.error||"Unable to export products.");}
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement("a"); link.href=url;link.download=`product-register-${new Date().toISOString().slice(0,10)}.xlsx`;document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }catch(e){setError(e instanceof Error?e.message:"Unable to export products.");}
+    finally{setExporting(false);}
+  }
   async function remove() {
     if (!deleting) return;
     setBusy(true);
@@ -187,7 +202,12 @@ export function InventoryTable() {
             <h2>Product register</h2>
             <p>Purchase amounts in INR · cost and retail per piece in GBP</p>
           </div>
-          <span className="count-pill">{count} products</span>
+          <div className="register-actions">
+            <span className="count-pill">{count} products</span>
+            <button type="button" className="button secondary" onClick={downloadExcel} disabled={loading || exporting || !!(from && to && from>to)}>
+              <Download size={17}/>{exporting ? "Creating Excel…" : "Download Excel"}
+            </button>
+          </div>
         </div>
         <div className="filters">
           <span className="filter-label">

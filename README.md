@@ -309,3 +309,7 @@ The browser suite covers sign-in, auth rejection, settings, photo upload, create
 ## Jewellery QR labels
 
 Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU text, a month–rounded retail–order code, and the item name. For example, `11-04-08` means November, £3.20 rounded up to £4, and order 8. Whole-pound prices remain unchanged. Orders are grouped by vendor and purchase date; their sequence is shared across vendors within each calendar year/month and starts at 1 each new month. Order numbers are allocated when saving, retained after deletion, and padded to at least two digits. Save a new product before printing its order code. Existing products receive order numbers by purchase date during migration.
+
+## Export filtered inventory
+
+Use **Download Excel** at the top right of the Product register. The workbook includes every matching product across all pages, using the current vendor, purchase-date and SKU filters. Products contains stored product details and pricing, SKU, embedded QR and Code 128 images, monthly order number and month–retail–order code. Filters records the selection and export time. Purchase dates and amounts remain sortable Excel values. Product photos are referenced by their storage key.
