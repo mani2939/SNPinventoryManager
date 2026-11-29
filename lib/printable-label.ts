@@ -1,16 +1,56 @@
 import bwipjs from "bwip-js/node";
 import sharp from "sharp";
+import fontkit, { type Font } from "@pdf-lib/fontkit";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { labelOrderCode } from "./label-code";
 export type PrintableLabel = {sku:string;item_name:string;entry_date?:string;retail_gbp:number;order_number?:number};
-const escapeXml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
+let fonts: {regular:Font;bold:Font} | undefined;
+function labelFonts() {
+  return fonts ||= {
+    regular:fontkit.create(readFileSync(path.join(process.cwd(),"assets/invoice-fonts/DejaVuSans.ttf"))),
+    bold:fontkit.create(readFileSync(path.join(process.cwd(),"assets/invoice-fonts/DejaVuSans-Bold.ttf"))),
+  };
+}
+function width(text:string,font:Font,size:number) {
+  return font.layout(text).positions.reduce((sum,p)=>sum+p.xAdvance,0)*size/font.unitsPerEm;
+}
+// Convert glyphs to paths: librsvg/sharp never needs installed system fonts.
+function outlinedText(text:string,font:Font,size:number,x:number,y:number,maxWidth:number,center=false) {
+  const run=font.layout(text);
+  const actualWidth=width(text,font,size);
+  size*=Math.min(1,maxWidth/Math.max(actualWidth,1));
+  const scale=size/font.unitsPerEm;
+  if(center)x-=width(text,font,size)/2;
+  let penX=0,penY=0;
+  const paths=run.glyphs.map((glyph,i)=>{
+    const p=run.positions[i];
+    const d=glyph.path.toSVG();
+    const result=`<path transform="translate(${x+(penX+p.xOffset)*scale} ${y-(penY+p.yOffset)*scale}) scale(${scale} ${-scale})" d="${d}"/>`;
+    penX+=p.xAdvance;penY+=p.yAdvance;
+    return result;
+  }).join("");
+  return paths;
+}
+function nameLines(value:string,font:Font) {
+  const lines:string[]=[];let current="";
+  for(const ch of value.toUpperCase()) {
+    if(current && width(current+ch,font,27)>330){lines.push(current.trimEnd());current="";}
+    current+=ch;
+  }
+  if(current)lines.push(current.trim());
+  if(lines.length>2){let last=lines[1];while(last && width(last+"…",font,27)>330)last=Array.from(last).slice(0,-1).join("");lines[1]=last+"…";}
+  return lines.slice(0,2);
+}
 export function printableLabelSvg(p:PrintableLabel) {
- const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ','<svg x="18" y="54" width="200" height="200" ');
- const name=p.item_name.toUpperCase();
- const lines=name.match(/.{1,24}(?:\s|$)|.{1,24}/gu)?.map(s=>s.trim())||[""];
- const description=lines.slice(0,2).map((s,i)=>`<text x="246" y="${194+i*30}">${escapeXml(i===1&&lines.length>2?s.slice(0,23)+"…":s)}</text>`).join("");
- const code=labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"";
- return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="270" viewBox="0 0 600 270"><rect width="600" height="270" fill="white"/><g fill="black" font-family="Arial, Helvetica, sans-serif"><text x="300" y="39" font-size="29" font-weight="700" text-anchor="middle">SHAPES &amp; PIECES</text>${qr}<text x="246" y="112" font-size="${p.sku.length>25?16:27}">${escapeXml(p.sku)}</text><g font-size="27"><text x="246" y="153">${escapeXml(code)}</text>${description}</g></g></svg>`;
+  const {regular,bold}=labelFonts();
+  const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ','<svg x="18" y="54" width="200" height="200" ');
+  const title=outlinedText("SHAPES & PIECES",bold,29,300,39,576,true);
+  const sku=outlinedText(p.sku,regular,27,246,112,330);
+  const code=outlinedText(labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",regular,27,246,153,330);
+  const description=nameLines(p.item_name,regular).map((line,i)=>outlinedText(line,regular,27,246,194+i*30,330)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="270" viewBox="0 0 600 270"><rect width="600" height="270" fill="white"/><g fill="black">${title}${qr}${sku}${code}${description}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
- return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).png().toBuffer();
+  return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).png().toBuffer();
 }
