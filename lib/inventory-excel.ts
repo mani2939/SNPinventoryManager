@@ -1,10 +1,11 @@
 import ExcelJS from "exceljs";
+import {printableLabelPng} from "./printable-label";
 import bwipjs from "bwip-js/node";
 import {labelOrderCode} from "./label-code";
 import type {Product} from "./types";
 import type {ProductFilters} from "./inventory-summary";
 const columns:[string,string,number][]=[
- ["id","Product ID",38],["item_name","Item name",28],["description","Description",40],
+ ["label","Complete printable label",58],["id","Product ID",38],["item_name","Item name",28],["description","Description",40],
  ["vendor","Vendor",24],["vendor_id","Vendor ID",38],["type","Product type",24],["product_type_id","Product type ID",38],
  ["entry_date","Purchase date",16],["sku","SKU",26],["qr","SKU & barcode (QR)",20],["barcode","Barcode (Code 128)",36],["order_code","Month–retail–order code",24],["order_number","Monthly order number",22],
  ["quantity","Quantity",12],["price_inr","Purchase price INR",22],["discount_percent","Discount %",15],["shipping_percent","Shipping %",15],
@@ -37,8 +38,29 @@ export async function inventoryWorkbook(products:Product[],filters:ProductFilter
   }
  }
  sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:columns.length}};
+ // Dedicated sheet avoids printing the full data table. Select 70 x 40 mm stock when printing.
+ const labels=book.addWorksheet("Print labels");
+ labels.columns=[{width:37}];
+ labels.pageSetup={orientation:"portrait",paperSize:9,scale:100,margins:{left:0,right:0,top:0,bottom:0,header:0,footer:0}};
+ labels.headerFooter={oddHeader:"",oddFooter:""};
+ labels.properties.showGridLines=false;
+ labels.views=[{showGridLines:false}];
+ let labelRow=0;
+ for(let i=0;i<products.length;i++){
+  const p=products[i]; if(!p.sku)continue;
+  const png=await printableLabelPng({...p,sku:p.sku});
+  const image=book.addImage({buffer:png as unknown as ExcelJS.Buffer,extension:"png"});
+  const row=sheet.getRow(i+2);row.height=145;
+  sheet.addImage(image,{tl:{col:0.04,row:row.number-1+0.03},ext:{width:400,height:180},editAs:"oneCell"});
+  labelRow++;
+  labels.getCell(labelRow,1).value="";
+  labels.getRow(labelRow).height=113.4;
+  labels.addImage(image,{tl:{col:0,row:labelRow-1+0.1},ext:{width:264,height:118.8},editAs:"oneCell"});
+  labels.getRow(labelRow).addPageBreak();
+ }
+ labels.pageSetup.printArea=`A1:A${Math.max(1,labelRow)}`;
  const info=book.addWorksheet("Filters");
  info.columns=[{width:28},{width:55}];
- for(const pair of [["Shapes and Pieces","Filtered product register"],["Exported at",new Date().toISOString()],["Vendor ID",filters.vendor||"All vendors"],["From",filters.from||"Any date"],["To",filters.to||"Any date"],["SKU",filters.sku||"All SKUs"],["Matching products",products.length],["Scope","All matching products across every page"],["QR content","Existing SKU"],["Order code","Purchase month – rounded-up retail GBP – monthly vendor order number"]])info.addRow(pair);
+ for(const pair of [["Shapes and Pieces","Filtered product register"],["Exported at",new Date().toISOString()],["Vendor ID",filters.vendor||"All vendors"],["From",filters.from||"Any date"],["To",filters.to||"Any date"],["SKU",filters.sku||"All SKUs"],["Matching products",products.length],["Scope","All matching products across every page"],["QR content","Existing SKU"],["Order code","Purchase month – rounded-up retail GBP – monthly vendor order number"],["Label printing","Print labels: one per page at 100%. Select 70 × 40 mm label stock in Excel/printer settings; print all pages. Complete printable label in Products is the same image shown in the app."]])info.addRow(pair);
  return book;
 }

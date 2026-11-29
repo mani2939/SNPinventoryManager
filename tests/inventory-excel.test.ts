@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
+import {printableLabelPng} from '../lib/printable-label';
 import {inventoryWorkbook} from '../lib/inventory-excel';
 import type {Product} from '../lib/types';
 test('Excel includes all matching rows, typed amounts, SKU, QR/barcode images and monthly codes',async()=>{
@@ -20,7 +21,14 @@ test('Excel includes all matching rows, typed amounts, SKU, QR/barcode images an
  assert.equal(cell('Product ID',31).value,'29');
  assert.equal(cell('Item name').type,ExcelJS.ValueType.String);
  assert.ok(cell('Purchase date').value instanceof Date);
- assert.equal(sheet.getImages().length,60);
+ assert.equal(sheet.getImages().length,90);
+ assert.ok(headers.includes('Complete printable label'));
+ const printSheet=loaded.getWorksheet('Print labels')!;
+ assert.equal(printSheet.getImages().length,30);
+ const fullLabel=sheet.getImages().find(image=>image.range.tl.col<1)!;
+ assert.deepEqual(loaded.getImage(Number(fullLabel.imageId)).buffer,await printableLabelPng({...products[0],sku:products[0].sku!}));
+ assert.equal(printSheet.rowCount,30);
+ assert.equal(printSheet.pageSetup.printArea,'A1:A30');
  assert.ok(sheet.autoFilter);
  assert.equal(sheet.views[0].state,'frozen');
  assert.equal(loaded.getWorksheet('Filters')!.getCell('B3').value,'selected-vendor');
