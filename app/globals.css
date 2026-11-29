@@ -1812,3 +1812,10 @@ tbody tr:hover {
 
 .invoice-section-heading > div { min-width:0; }
 .invoice-section-heading h2,.invoice-detail-heading p { overflow-wrap:anywhere; }
+
+/* Compact jewellery labels: bars, readable code, then description. */
+.product-label { border: 1px solid #ccc; border-radius: 3mm; padding: 2mm; background: white; }
+.product-label .barcode-preview { border: 0; padding: 0; margin: 0; width: 100%; }
+.product-label .barcode-preview img { width: 100%; height: var(--label-barcode-height, 11mm); object-fit: contain; }
+.product-label .barcode-preview code { display: block; color: #000; font-family: Arial, sans-serif; font-size: 9pt; letter-spacing: 0; overflow-wrap: anywhere; }
+.product-label .label-name { text-transform: uppercase; font-size: var(--label-name-size, 11pt); }

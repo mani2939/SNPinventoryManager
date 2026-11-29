@@ -11,6 +11,8 @@ export class HttpError extends Error {
   }
 }
 export async function guard(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith("/api/invoices"))
+    throw new HttpError("Invoicing is temporarily unavailable.", 404);
   if (!(await authenticated()))
     throw new HttpError("Please sign in again.", 401);
   checkOrigin(req);
