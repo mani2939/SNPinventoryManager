@@ -109,3 +109,38 @@ test("Postgres reservations are unique and claims plus product saves are atomic"
     await pg.close();
   }
 });
+
+test('cost edits atomically replace SKU/barcode, preserve old lookup, and reject stale saves',async()=>{
+ const {updateProductSkuSql}=await import('../lib/product-sql');
+ const pg=new PGlite();
+ try {
+  await pg.exec(await readFile('database/migration.sql','utf8'));
+  const vendor=(await pg.query<{id:string}>("insert into vendors(name,pseudo_code) values('Test cost edits','29J') returning id")).rows[0].id;
+  const reserve=async(cost:number,suffix:number)=>{
+   const sku=buildSku('29J',cost,suffix),svg=generateBarcode(sku);
+   const token=(await pg.query<{token:string}>('insert into sku_reservations(sku,vendor_id,unit_gbp,exchange_rate,barcode_svg) values($1,$2,$3,124.5,$4) returning token',[sku,vendor,cost,svg])).rows[0].token;
+   return {sku,svg,token};
+  };
+  assert.equal(encodePrice(7.85),'OZUG');assert.equal(encodePrice(7.95),'OZNG');
+  const old=await reserve(.46,20);
+  const saved=(await pg.query<{id:string}>(saveNewProductSql,['Necklace','',vendor,'2026-12-01',57.27,5,0,0,124.5,null,old.token,.46,null])).rows[0];
+  const version=(await pg.query<{version:string}>('select updated_at::text as version from products where id=$1',[saved.id])).rows[0].version;
+  const replacement=await reserve(7.85,21);
+  const params=['Necklace','',vendor,'2026-12-01',977.5,5,0,0,124.5,null,saved.id,version,null,replacement.token,7.85];
+  const row=(await pg.query<{sku:string;barcode_svg:string;unit_gbp:string;retail_gbp:string}>(updateProductSkuSql,params)).rows[0];
+  assert.equal(row.sku,'29J-OZUG-021');assert.equal(row.barcode_svg,replacement.svg);
+  assert.equal(Number(row.unit_gbp),7.85);assert.equal(Number(row.retail_gbp),23.55);
+  const alias=await pg.query<{sku:string}>('select p.sku from products p join sku_reservations r on r.product_id=p.id where r.sku=$1',[old.sku]);
+  assert.equal(alias.rows[0].sku,replacement.sku);
+  const stale=await reserve(7.95,22);
+  assert.equal((await pg.query(updateProductSkuSql,[...params.slice(0,14),7.95].map((v,i)=>i===4?989.78:i===13?stale.token:v))).rows.length,0);
+  assert.equal((await pg.query<{redeemed:boolean}>('select redeemed from sku_reservations where token=$1',[stale.token])).rows[0].redeemed,false);
+  await assert.rejects(()=>pg.query('update products set sku=$1,barcode_svg=$2 where id=$3',[stale.sku,stale.svg,saved.id]));
+  const latestVersion=(await pg.query<{version:string}>('select updated_at::text as version from products where id=$1',[saved.id])).rows[0].version;
+  const next=[...params];next[4]=989.78;next[11]=latestVersion;next[13]=stale.token;next[14]=7.95;
+  const nextSaved=(await pg.query<{sku:string}>(updateProductSkuSql,next)).rows[0];assert.equal(nextSaved.sku,'29J-OZNG-022');
+  assert.equal((await pg.query<{sku:string}>('select p.sku from products p join sku_reservations r on r.product_id=p.id where r.sku=$1',[old.sku])).rows[0].sku,nextSaved.sku);
+  await pg.query('delete from products where id=$1',[saved.id]);
+  assert.equal((await pg.query('select product_id from sku_reservations where product_id=$1',[saved.id])).rows.length,0);
+ }finally{await pg.close();}
+});

@@ -13,6 +13,7 @@ import {
   Printer,
 } from "lucide-react";
 import { api, money, today } from "@/lib/client";
+import { encodePrice } from "@/lib/sku";
 import { calculatePricing } from "@/lib/pricing";
 import { ProductLabel } from "./product-label";
 import { LabelPrintDialog } from "./label-print-dialog";
@@ -194,7 +195,9 @@ export function ProductForm({ initial }: { initial?: Product }) {
     barcode_svg:
       initial?.barcode_svg || (reservationReady ? reservation!.barcode_svg : null),
   };
+  const needsSkuRefresh=!!initial?.sku && (initial.sku.split("-")[1] !== (totals.unit_gbp >= 0 ? encodePrice(totals.unit_gbp) : "") || initial.vendor_id !== form.vendor_id);
   const canPrint =
+    !needsSkuRefresh &&
     !!labelProduct.order_number &&
     !!labelProduct.sku &&
     !!labelProduct.barcode_svg &&
@@ -528,6 +531,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
             </p>
           </section>
           <section className="card sku-card">
+            {needsSkuRefresh ? <p className="notice">Save this product to update its SKU and QR code to the current cost. Print fresh labels after saving.</p> : null}
             <div className="section-title">
               <span className="section-icon">
                 <Package size={19} />
@@ -584,7 +588,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
               BACKGROUND encodes digits 1–9, 0. Z represents the decimal point;
               pence always have two digits.
               {initial
-                ? " This SKU remains fixed when you edit the product."
+                ? " Saving a changed cost updates the SKU and QR code. Reprint labels after saving."
                 : " The SKU and barcode are reserved before product saving."}
             </p>
             <button

@@ -13,7 +13,7 @@ test("orders share a monthly sequence across vendors and preserve groups and del
  const pg=new PGlite();
  try {
  const migration=await readFile("database/migration.sql","utf8");
- const orderSql=migration.slice(migration.indexOf("-- Shared monthly order number"),migration.lastIndexOf("COMMIT;"));
+ const orderSql=migration.slice(migration.indexOf("-- Shared monthly order number"),migration.indexOf("-- Retain prior SKUs"));
  await pg.exec(`create table vendors(id uuid primary key); create table products(id int primary key,vendor_id uuid,entry_date date,created_at timestamp default now());
  insert into vendors values('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');`);
  await pg.exec(orderSql);
