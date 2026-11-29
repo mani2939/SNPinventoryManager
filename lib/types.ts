@@ -13,6 +13,7 @@ export type InventoryTotals = {
 };
 export type Settings = { id: number; exchange_rate: number | null };
 export type Product = PricingInput & {
+  order_number?: number;
   id: string;
   sku: string | null;
   barcode_svg: string | null;

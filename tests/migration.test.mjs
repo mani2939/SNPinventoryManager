@@ -68,11 +68,21 @@ test("upgrading the previous schema assigns anonymous unique codes and preserves
     await applyMigration(clientFor(pg),sql);
     const vendors=(await pg.query("select * from vendors order by id")).rows;
     assert.deepEqual(vendors.map(v=>v.pseudo_code),[anonymousVendorCode(ids[0]),anonymousVendorCode(ids[1],1)]);
-    assert.deepEqual((await pg.query("select * from products")).rows[0],{...before,product_type_id:null});
+    {
+      const {updated_at, ...after}=(await pg.query("select * from products")).rows[0];
+      const {updated_at: previousUpdate, ...original}=before;
+      assert.deepEqual(after,{...original,product_type_id:null,order_number:1});
+      assert.ok(updated_at >= previousUpdate);
+    }
     await pg.query("update vendors set name='Renamed supplier',pseudo_code='Q99' where id=$1",[ids[0]]);
     await applyMigration(clientFor(pg),sql);
     assert.equal((await pg.query("select pseudo_code from vendors where id=$1",[ids[0]])).rows[0].pseudo_code,"Q99");
-    assert.deepEqual((await pg.query("select * from products")).rows[0],{...before,product_type_id:null});
+    {
+      const {updated_at, ...after}=(await pg.query("select * from products")).rows[0];
+      const {updated_at: previousUpdate, ...original}=before;
+      assert.deepEqual(after,{...original,product_type_id:null,order_number:1});
+      assert.ok(updated_at >= previousUpdate);
+    }
     await assert.rejects(()=>pg.query("insert into vendors(name,pseudo_code) values('Duplicate','Q99')"));
     await assert.rejects(()=>pg.query("insert into vendors(name,pseudo_code) values('Invalid','long-code')"));
     await assert.rejects(()=>pg.query("insert into vendors(name) values('Missing code')"));

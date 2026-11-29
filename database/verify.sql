@@ -5,6 +5,9 @@ declare
  actual_type text;
  relation_id regclass;
 begin
+ if to_regclass('public.vendor_orders') is null or not exists (
+   select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='order_number'
+ ) then raise exception 'Monthly vendor order schema is missing'; end if;
  for required in
   select * from (values
    ('vendors','id','uuid'),('vendors','name','text'),('vendors','pseudo_code','text'),('vendors','active','boolean'),('vendors','created_at','timestamp with time zone'),
