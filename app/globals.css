@@ -1833,3 +1833,5 @@ tbody tr:hover {
 .register-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
 
 .inventory-card .table-title { gap:16px; flex-wrap:wrap; }
+
+.product-label .complete-product-label { width:100%; height:auto; display:block; object-fit:contain; }

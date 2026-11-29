@@ -7,17 +7,12 @@ export type ProductLabelData = {
 };
 export function ProductLabel({product,showRetail=false}:{product:ProductLabelData;showRetail?:boolean}) {
  if (!product.sku) return null;
- const orderCode=labelOrderCode(product.entry_date,product.retail_gbp,product.order_number);
+ const query=new URLSearchParams({sku:product.sku,name:product.item_name||"Item description",retail:String(product.retail_gbp)});
+ if(product.entry_date)query.set("date",product.entry_date);
+ if(product.order_number)query.set("order",String(product.order_number));
  return <div className="product-label jewellery-qr-label">
-  <strong className="label-company">SHAPES &amp; PIECES</strong>
-  <div className="label-qr-body">
-   <Image unoptimized src={`/api/qr?sku=${encodeURIComponent(product.sku)}`} width={120} height={120} alt={`QR code ${product.sku}`} />
-   <div className="label-qr-details">
-    <div className="label-sku">{product.sku}</div>
-    {orderCode ? <div className="label-order-code">{orderCode}</div> : <div className="label-order-pending">Save product to assign order code</div>}
-    <div className="label-name" title={product.item_name}>{product.item_name || "Item description"}</div>
-    {showRetail ? <strong className="label-price">{money(product.retail_gbp,"GBP")}</strong> : null}
-   </div>
-  </div>
+  <Image className="complete-product-label" unoptimized src={`/api/product-label?${query}`} width={600} height={270} alt={`SHAPES & PIECES label: ${product.sku}, ${labelOrderCode(product.entry_date,product.retail_gbp,product.order_number)||"order pending"}, ${product.item_name}`} />
+  {!product.order_number ? <div className="label-order-pending">Save product to assign order code</div> : null}
+  {showRetail ? <strong className="label-price">{money(product.retail_gbp,"GBP")}</strong> : null}
  </div>;
 }

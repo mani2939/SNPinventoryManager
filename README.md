@@ -313,3 +313,5 @@ Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU 
 ## Export filtered inventory
 
 Use **Download Excel** at the top right of the Product register. The workbook includes every matching product across all pages, using the current vendor, purchase-date and SKU filters. Products contains stored product details and pricing, SKU, embedded QR and Code 128 images, monthly order number and month–retail–order code. Filters records the selection and export time. Purchase dates and amounts remain sortable Excel values. Product photos are referenced by their storage key.
+
+The **Complete printable label** column embeds the same rendered label image used by the app: company heading, QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per product row and a page break after each label. Select 70 × 40 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. This prints one label for each product record, not one per unit of stock.
