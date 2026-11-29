@@ -13,7 +13,7 @@ export function Shell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const invoicing = pathname.startsWith("/invoices");
+  const invoicing = false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function logout() {
@@ -42,12 +42,6 @@ export function Shell({
             Shapes & Pieces<span>{invoicing ? "THE INVOICE STUDIO" : "THE INVENTORY STUDIO"}</span>
           </div>
         </Link>
-        <div className="workspace-switcher"><label>
-          <span>Workspace</span>
-          <select aria-label="Switch workspace" value={invoicing ? "invoicing" : "inventory"} onChange={e=>router.push(e.target.value === "invoicing" ? "/invoices" : "/inventory")}>
-            <option value="inventory">Inventory Manager</option><option value="invoicing">Invoicing</option>
-          </select>
-        </label></div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
           {(invoicing ? [

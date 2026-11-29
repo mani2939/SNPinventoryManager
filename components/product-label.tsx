@@ -11,7 +11,7 @@ export type ProductLabelData = {
 
 export function ProductLabel({
   product,
-  showRetail = true,
+  showRetail = false,
 }: {
   product: ProductLabelData;
   showRetail?: boolean;
@@ -19,13 +19,11 @@ export function ProductLabel({
   if (!product.sku || !product.barcode_svg) return null;
   return (
     <div className="product-label">
-      <div className="label-name" title={product.item_name}>
-        {product.item_name || "Product name"}
-      </div>
-      {showRetail ? (
-        <strong className="label-price">{money(product.retail_gbp, "GBP")}</strong>
-      ) : null}
       <BarcodePreview sku={product.sku} svg={product.barcode_svg} />
+      <div className="label-name" title={product.item_name}>
+        {product.item_name || "Item description"}
+      </div>
+      {showRetail ? <strong className="label-price">{money(product.retail_gbp, "GBP")}</strong> : null}
     </div>
   );
 }

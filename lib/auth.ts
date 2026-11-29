@@ -69,5 +69,5 @@ export async function authenticated() {
 export async function preferredWorkspace() {
  const token=(await cookies()).get('snp_session')?.value;
  if(!token)return '/login';
- try{const {payload}=await jwtVerify(token,secret(),{algorithms:['HS256'],issuer:'snp-inventory',audience:'snp-inventory'});if(payload.role!=='admin'||payload.sub!=='snp-admin')return '/login';return payload.workspace==='invoicing'?'/invoices':'/inventory';}catch{return '/login';}
+ try{const {payload}=await jwtVerify(token,secret(),{algorithms:['HS256'],issuer:'snp-inventory',audience:'snp-inventory'});if(payload.role!=='admin'||payload.sub!=='snp-admin')return '/login';return '/inventory';}catch{return '/login';}
 }

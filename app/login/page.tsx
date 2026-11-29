@@ -29,7 +29,7 @@ export default async function Login() {
         <div className="login-card">
           <span className="eyebrow">YOUR BUSINESS WORKSPACE</span>
           <h2>Welcome back</h2>
-          <p className="muted">Choose a workspace to manage inventory or customer invoices.</p>
+          <p className="muted">Sign in to manage your inventory.</p>
           <LoginForm />
           {demoMode() ? (
             <p className="notice">
@@ -37,7 +37,7 @@ export default async function Login() {
             </p>
           ) : null}
           <p className="login-footer">
-            Shapes & Pieces <span>Inventory & invoicing</span>
+            Shapes & Pieces <span>Inventory Manager</span>
           </p>
         </div>
       </section>

@@ -12,7 +12,7 @@ export function LabelPrinter({
 }) {
   const [copies, setCopies] = useState("1");
   const [size, setSize] = useState("70x40");
-  const [retail, setRetail] = useState(true);
+  const [retail, setRetail] = useState(false);
   const [error, setError] = useState("");
   const [width, height] = size.split("x").map(Number);
   const count = Number(copies);
