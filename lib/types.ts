@@ -12,7 +12,7 @@ export type InventoryTotals = {
   retail_value_gbp: number;
 };
 export type Settings = { id: number; exchange_rate: number | null };
-export type PurchaseOrder = { shipping_percent:number; exchange_rate:number|null; updated_at:string; id:string; vendor_id:string; supplier_name:string; sequence_number:number; code:string; order_date:string; discount_percent:number; order_month:string; monthly_order_number:number; created_at:string };
+export type PurchaseOrder = { notes:string; shipping_percent:number; exchange_rate:number|null; updated_at:string; id:string; vendor_id:string; supplier_name:string; sequence_number:number; code:string; order_date:string; discount_percent:number; order_month:string; monthly_order_number:number; created_at:string };
 export type Product = PricingInput & {
   purchase_order_id?:string|null;
   purchase_order_code?:string|null;

@@ -408,4 +408,17 @@ begin
 end $$;
 revoke all on function public.create_purchase_order(uuid,date,numeric,numeric,numeric) from public;
 
+
+-- Optional free-text notes for new and historic purchase orders.
+alter table public.purchase_orders add column if not exists notes text not null default '' check(char_length(notes)<=5000);
+create or replace function public.create_purchase_order(supplier uuid,purchase_date date,discount numeric,rate numeric,shipping numeric,order_notes text)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype;
+begin
+ if order_notes is null or char_length(order_notes)>5000 then raise exception 'Notes must be at most 5000 characters' using errcode='23514'; end if;
+ select * into po from public.create_purchase_order(supplier,purchase_date,discount,rate,shipping);
+ return query update public.purchase_orders set notes=order_notes where id=po.id returning *;
+end $$;
+revoke all on function public.create_purchase_order(uuid,date,numeric,numeric,numeric,text) from public;
+
 COMMIT;

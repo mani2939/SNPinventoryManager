@@ -1860,3 +1860,12 @@ tbody tr:hover {
 .printed-label .product-label {display:flex;align-items:center;justify-content:center;width:100%;}
 .printed-label .complete-product-label {display:block;object-position:center center;flex-shrink:0;}
 @media print {.printed-label {padding:0!important;align-items:center!important;justify-content:center!important;}.printed-label .product-label {margin:0!important;}}
+
+.po-notes-field {margin-top:18px;}
+.po-notes-cell {min-width:180px;max-width:300px;}
+.po-notes-preview {white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.po-notes-cell textarea {width:100%;min-width:220px;white-space:pre-wrap;}
+.po-notes-cell .po-rate-controls {margin-top:6px;}
+.po-notes-cell small {display:block;margin-top:5px;white-space:normal;}
+.po-order-notes {padding:20px 24px;margin-bottom:24px;}
+.po-order-notes p {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;}
