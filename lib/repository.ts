@@ -1,3 +1,4 @@
+import {updatePurchaseOrderNotesSql} from "./purchase-order-notes";
 import {PURCHASE_ORDER_PAGE_SIZE,purchaseOrderWhere,purchaseOrderListSql,type PurchaseOrderFilters} from "./purchase-order-list";
 import {orderRatePlan} from "./order-rate-plan";
 import "server-only";
@@ -40,7 +41,7 @@ async function readDemo(): Promise<Demo> {
     });
     return { ...data, vendors, purchaseOrders:(data.purchaseOrders||[]).map((po:PurchaseOrder)=>{
       const rates=[...new Set(data.products.filter((p:Product)=>p.purchase_order_id===po.id).map((p:Product)=>Number(p.exchange_rate)))];
-      return {...po,shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
+      return {...po,notes:po.notes??"",shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
     }), productTypes: data.productTypes || [],
       products: data.products.map((p: Product) => ({...p, product_type_id:p.product_type_id || null})),
       reservations: data.reservations || [] };
@@ -559,7 +560,7 @@ export async function deleteProduct(id: string, version: string) {
     throw new HttpError("This product changed. Refresh and try again.", 409);
 }
 
-function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,shipping_percent:Number(row.shipping_percent),exchange_rate:row.exchange_rate===null?null:Number(row.exchange_rate),discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
+function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,notes:String(row.notes??""),shipping_percent:Number(row.shipping_percent),exchange_rate:row.exchange_rate===null?null:Number(row.exchange_rate),discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
 export async function listPurchaseOrders(filters:PurchaseOrderFilters={page:1}){
  if(demoMode()){
   const d=await readDemo();const rows=(d.purchaseOrders||[]).filter(o=>(!filters.vendor||o.vendor_id===filters.vendor)&&(!filters.from||o.order_date>=filters.from)&&(!filters.to||o.order_date<=filters.to)).sort((a,b)=>b.order_date.localeCompare(a.order_date)||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
@@ -573,7 +574,7 @@ export async function getPurchaseOrder(id:string):Promise<PurchaseOrder|null>{
  if(demoMode())return (await readDemo()).purchaseOrders?.find(o=>o.id===id)||null;
  const rows=await query<Record<string,unknown>>("select * from purchase_orders where id=$1",[id]);return rows[0]?orderRow(rows[0]):null;
 }
-export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number;exchange_rate:number;shipping_percent?:number}){
+export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number;exchange_rate:number;shipping_percent?:number;notes?:string}){
  if(demoMode())return mutateDemo(d=>{
   const v=d.vendors.find(v=>v.id===input.vendor_id&&v.active);if(!v)throw new HttpError("Select an active supplier.");
   d.purchaseOrders ||= [];const month=input.order_date.slice(0,7);
@@ -581,9 +582,9 @@ export async function createPurchaseOrder(input:{vendor_id:string;order_date:str
   while(d.purchaseOrders.some(o=>o.code===`${v.name}-${String(n).padStart(5,"0")}`))n++;
   if(n>99999)throw new HttpError("Supplier order sequence is exhausted.");
   const monthly=1+Math.max(0,...d.purchaseOrders.filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number));
-  const po:PurchaseOrder={shipping_percent:input.shipping_percent??0,exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
+  const po:PurchaseOrder={notes:input.notes??"",shipping_percent:input.shipping_percent??0,exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
  });
- try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3,$4,$5)",[input.vendor_id,input.order_date,input.discount_percent,input.exchange_rate,input.shipping_percent??0]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
+ try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3,$4,$5,$6)",[input.vendor_id,input.order_date,input.discount_percent,input.exchange_rate,input.shipping_percent??0,input.notes??""]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
 }
 
 export async function setPurchaseOrderTerms(id:string,changes:{exchange_rate?:number;shipping_percent?:number},version:string){
@@ -620,4 +621,16 @@ export async function setPurchaseOrderTerms(id:string,changes:{exchange_rate?:nu
   }catch(e){const code=(e as {code?:string}).code;if(code==='23505')continue;if(code==='40001')throw new HttpError("Order products changed. Refresh and retry.",409);throw e;}
  }
  throw new HttpError("SKU allocation changed. Retry the rate change.",409);
+}
+
+export async function setPurchaseOrderNotes(id:string,notes:string,version:string){
+ if(demoMode())return mutateDemo(d=>{
+  const po=d.purchaseOrders?.find(o=>o.id===id);
+  if(!po)throw new HttpError("Purchase order not found.",404);
+  if(po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
+  po.notes=notes;po.updated_at=new Date().toISOString();return po;
+ });
+ const rows=await query<Record<string,unknown>>(updatePurchaseOrderNotesSql,[id,notes,version]);
+ if(!rows.length)throw new HttpError("This purchase order changed. Refresh and retry.",409);
+ return orderRow(rows[0]);
 }

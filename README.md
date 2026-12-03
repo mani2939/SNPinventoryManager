@@ -318,6 +318,8 @@ The **Complete printable label** column embeds the same rendered label image use
 
 ## Purchase orders
 
+Optional **Notes** can be entered when creating a Purchase Order, or added, edited and cleared from its Notes cell in the list, including historic orders. Notes support multiple lines and up to 5,000 characters; they also appear on the order detail page. Saving notes does not change product prices or barcodes. Stale edits are rejected to avoid overwriting another saved change.
+
 Use **Purchase Orders** to select an active supplier from Vendors, choose the order date and set its discount, Shipping % and exchange rate (INR per £1). Each supplier has its own five-digit sequence (`Supplier Name-00001`, `Supplier Name-00002`), retained across months. The generated ID links to the order’s product register and **Add product** action. Products inherit the supplier, date, discount, Shipping % and exchange rate, which are enforced on the server and by a database trigger. Linked products also appear in Inventory and Excel exports with their Purchase Order reference.
 
 The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. The list shows each order’s product-record count, supplier and inclusive date filters, and pagination with 20 orders per page. Sidebar navigation is Purchase Orders, Inventory, then Settings.

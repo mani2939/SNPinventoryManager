@@ -1,0 +1,16 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import React,{act} from 'react';import {JSDOM} from 'jsdom';
+const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://inventory.test'});globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.HTMLElement=dom.window.HTMLElement;Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});globalThis.IS_REACT_ACT_ENVIRONMENT=true;globalThis.React=React;
+const {createRoot}=await import('react-dom/client');const {PurchaseOrderNotes}=await import('../components/purchase-order-notes.tsx');
+async function mount(){const node=document.createElement('div');document.body.appendChild(node);const root=createRoot(node);let order={id:'old-order',code:'Vendor-00001',notes:'',updated_at:'2026-12-03T10:00:00Z'};function render(){root.render(React.createElement(PurchaseOrderNotes,{order,onSaved:value=>{order=value;render();}}));}await act(async()=>render());return {node,get order(){return order;},async cleanup(){await act(async()=>root.unmount());node.remove();}};}
+async function edit(view,value){await act(async()=>view.node.querySelector('[aria-label="Edit notes for Vendor-00001"]').click());await act(async()=>{const field=view.node.querySelector('textarea');Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,'value').set.call(field,value);field.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});}
+async function submit(view){await act(async()=>view.node.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));}
+test('historic notes can be added, edited, cleared and cancelled without rendering markup',async()=>{
+ let bodies=[];globalThis.fetch=async(url,opts)=>{assert.equal(url,'/api/purchase-orders/old-order/notes');const body=JSON.parse(opts.body);bodies.push(body);return {ok:true,status:200,json:async()=>({id:'old-order',code:'Vendor-00001',notes:body.notes,updated_at:'2026-12-03T11:00:00Z'})};};const view=await mount();try{
+ await edit(view,'Supplier notes\n<script>text</script>');assert.equal(view.node.querySelector('textarea').maxLength,5000);await submit(view);assert.equal(view.order.notes,'Supplier notes\n<script>text</script>');assert.equal(view.node.querySelector('script'),null);assert.match(view.node.textContent,/Notes saved/);
+ await edit(view,'cancelled');await act(async()=>view.node.querySelector('[aria-label="Cancel notes edit"]').click());assert.equal(bodies.length,1);assert.match(view.node.textContent,/Supplier notes/);
+ await edit(view,'');await submit(view);assert.equal(view.order.notes,'');assert.equal(bodies[1].updated_at,'2026-12-03T11:00:00Z');
+ }finally{await view.cleanup();}
+});
+test('conflicted saves retain the notes draft and show the error',async()=>{
+ globalThis.fetch=async()=>({ok:false,status:409,json:async()=>({error:'This purchase order changed. Refresh and retry.'})});const view=await mount();try{await edit(view,'Keep this draft');await submit(view);assert.equal(view.order.notes,'');assert.equal(view.node.querySelector('textarea').value,'Keep this draft');assert.match(view.node.querySelector('[role="alert"]').textContent,/Refresh and retry/);}finally{await view.cleanup();}
+});
