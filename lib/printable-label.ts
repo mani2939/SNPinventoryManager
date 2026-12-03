@@ -32,25 +32,26 @@ function outlinedText(text:string,font:Font,size:number,x:number,y:number,maxWid
   }).join("");
   return paths;
 }
+const DETAIL_FONT_SIZE=34,TEXT_MAX_WIDTH=430;
 function nameLines(value:string,font:Font) {
   const lines:string[]=[];let current="";
   for(const ch of value.toUpperCase()) {
-    if(current && width(current+ch,font,27)>420){lines.push(current.trimEnd());current="";}
+    if(current && width(current+ch,font,DETAIL_FONT_SIZE)>TEXT_MAX_WIDTH){lines.push(current.trimEnd());current="";}
     current+=ch;
   }
   if(current)lines.push(current.trim());
-  if(lines.length>2){let last=lines[1];while(last && width(last+"…",font,27)>420)last=Array.from(last).slice(0,-1).join("");lines[1]=last+"…";}
+  if(lines.length>2){let last=lines[1];while(last && width(last+"…",font,DETAIL_FONT_SIZE)>TEXT_MAX_WIDTH)last=Array.from(last).slice(0,-1).join("");lines[1]=last+"…";}
   return lines.slice(0,2);
 }
 export function printableLabelSvg(p:PrintableLabel) {
   const {bold}=labelFonts();
   const lines=[p.sku,labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",...nameLines(p.item_name,bold)];
-  const textWidth=Math.min(420,Math.max(...lines.map(line=>width(line,bold,27))));
-  const left=(LABEL_SVG_WIDTH-(200+28+textWidth))/2;
+  const textWidth=Math.min(TEXT_MAX_WIDTH,Math.max(...lines.map(line=>width(line,bold,DETAIL_FONT_SIZE))));
+  const left=(LABEL_SVG_WIDTH-(200+18+textWidth))/2;
   const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ',`<svg x="${left}" y="54" width="200" height="200" `);
-  const title=outlinedText("SHAPES & PIECES",bold,29,LABEL_SVG_WIDTH/2,39,660,true);
-  const baseline=154-(lines.length-1)*18+(bold.ascent+bold.descent)*27/bold.unitsPerEm/2;
-  const details=lines.map((line,i)=>outlinedText(line,bold,27,left+228,baseline+i*36,420)).join("");
+  const title=outlinedText("SHAPES & PIECES",bold,34,LABEL_SVG_WIDTH/2,41,660,true);
+  const baseline=154-(lines.length-1)*22+(bold.ascent+bold.descent)*DETAIL_FONT_SIZE/bold.unitsPerEm/2;
+  const details=lines.map((line,i)=>outlinedText(line,bold,DETAIL_FONT_SIZE,left+218,baseline+i*44,TEXT_MAX_WIDTH)).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${details}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
