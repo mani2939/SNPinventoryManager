@@ -361,6 +361,26 @@ create table if not exists public.purchase_orders(
  created_at timestamptz not null default now(),
  unique(vendor_id,sequence_number),unique(order_month,monthly_order_number)
 );
+
+-- Retain monthly label numbers when an order moves to another month.
+create table if not exists public.purchase_order_month_numbers(
+ purchase_order_id uuid not null references public.purchase_orders(id),
+ order_month date not null,
+ order_number integer not null check(order_number>0),
+ primary key(order_month,order_number),unique(purchase_order_id,order_month)
+);
+alter table public.purchase_order_month_numbers enable row level security;
+revoke all on public.purchase_order_month_numbers from public;
+insert into public.purchase_order_month_numbers select id,order_month,monthly_order_number from public.purchase_orders on conflict do nothing;
+create or replace function public.reserve_po_month_number() returns trigger language plpgsql set search_path=public as $$
+begin
+ insert into public.purchase_order_month_numbers values(new.id,new.order_month,new.monthly_order_number);
+ return new;
+end $$;
+drop trigger if exists po_month_number_reservation on public.purchase_orders;
+create trigger po_month_number_reservation after insert on public.purchase_orders for each row execute function public.reserve_po_month_number();
+revoke all on function public.reserve_po_month_number() from public;
+
 alter table public.purchase_orders enable row level security;
 revoke all on public.purchase_orders from public;
 alter table public.products add column if not exists purchase_order_id uuid references public.purchase_orders(id);
@@ -380,6 +400,7 @@ begin
  if n>99999 then raise exception 'Supplier order sequence is exhausted' using errcode='23514'; end if;
  select coalesce(max(number),0)+1 into monthly from (
  select order_number as number from public.vendor_orders where order_month=m
+ union all select order_number from public.purchase_order_month_numbers where order_month=m
  union all select monthly_order_number from public.purchase_orders where order_month=m) s;
  return query insert into public.purchase_orders(vendor_id,supplier_name,sequence_number,code,order_date,discount_percent,order_month,monthly_order_number)
  values(v.id,v.name,n,v.name||'-'||lpad(n::text,5,'0'),purchase_date,discount,m,monthly) returning *;
@@ -410,7 +431,8 @@ begin
  perform pg_advisory_xact_lock(1946955345,(extract(year from m)::int*12+extract(month from m)::int));
  select order_number into n from public.vendor_orders where vendor_id=new.vendor_id and purchase_date=new.entry_date;
  if n is null then
-  select coalesce(max(number),0)+1 into n from (select order_number as number from public.vendor_orders where order_month=m union all select monthly_order_number from public.purchase_orders where order_month=m)s;
+  select coalesce(max(number),0)+1 into n from (select order_number as number from public.vendor_orders where order_month=m union all select order_number from public.purchase_order_month_numbers where order_month=m
+ union all select monthly_order_number from public.purchase_orders where order_month=m)s;
   insert into public.vendor_orders values(new.vendor_id,new.entry_date,m,n);
  end if;
  new.order_number:=n;return new;
@@ -440,8 +462,13 @@ begin
   if TG_OP='INSERT' then select * into po from public.purchase_orders where id=new.purchase_order_id for share;
   else select * into po from public.purchase_orders where id=new.purchase_order_id; end if;
   if not found then raise exception 'Purchase order not found' using errcode='23514'; end if;
-  if po.exchange_rate is null then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
-  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;new.discount_percent:=po.discount_percent;new.exchange_rate:=po.exchange_rate;new.shipping_percent:=po.shipping_percent;
+  if po.exchange_rate is null then
+   if TG_OP='INSERT' then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
+   if row(new.price_inr,new.quantity,new.discount_percent,new.shipping_percent,new.exchange_rate) is distinct from row(old.price_inr,old.quantity,old.discount_percent,old.shipping_percent,old.exchange_rate) then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
+  else
+   new.discount_percent:=po.discount_percent;new.exchange_rate:=po.exchange_rate;new.shipping_percent:=po.shipping_percent;
+  end if;
+  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;
  end if;
  return new;
 end $$;
@@ -514,5 +541,32 @@ begin
  return query update public.purchase_orders set notes=order_notes where id=po.id returning *;
 end $$;
 revoke all on function public.create_purchase_order(uuid,date,numeric,numeric,numeric,text) from public;
+
+
+create or replace function public.set_purchase_order_date(order_id uuid,purchase_date date,version timestamptz)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype; m date; monthly integer;
+begin
+ if purchase_date is null then raise exception 'Set a valid order date' using errcode='23514'; end if;
+ select * into po from public.purchase_orders where id=order_id for update;
+ if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
+ m:=date_trunc('month',purchase_date)::date;
+ monthly:=po.monthly_order_number;
+ if m<>po.order_month then
+  perform pg_advisory_xact_lock(1946955345,extract(year from m)::int*12+extract(month from m)::int);
+  select order_number into monthly from public.purchase_order_month_numbers where purchase_order_id=order_id and order_month=m;
+  if monthly is null then
+   select coalesce(max(number),0)+1 into monthly from (
+    select order_number as number from public.vendor_orders where order_month=m
+    union all select order_number from public.purchase_order_month_numbers where order_month=m
+    union all select monthly_order_number from public.purchase_orders where order_month=m) s;
+   insert into public.purchase_order_month_numbers values(order_id,m,monthly);
+  end if;
+ end if;
+ update public.purchase_orders set order_date=purchase_date,order_month=m,monthly_order_number=monthly,updated_at=clock_timestamp() where id=order_id;
+ update public.products set entry_date=purchase_date where purchase_order_id=order_id;
+ return query select * from public.purchase_orders where id=order_id;
+end $$;
+revoke all on function public.set_purchase_order_date(uuid,date,timestamptz) from public;
 
 COMMIT;
