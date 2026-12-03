@@ -357,8 +357,8 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
       ) : null}
       {!loading && (!rate || !vendors.some((v) => v.active)) ? (
         <div className="notice">
-          Set an active vendor and the exchange rate in{" "}
-          <Link href={purchaseOrder ? `/purchase-orders/${purchaseOrder.id}` : "/settings"}>{purchaseOrder ? "this purchase order" : "Settings"}</Link> before saving a product.
+          Add an active vendor in Settings and set the exchange rate in{" "}
+          <Link href="/purchase-orders">Purchase Orders</Link> before saving a product.
         </div>
       ) : null}
       <form onSubmit={save} className="product-layout">
