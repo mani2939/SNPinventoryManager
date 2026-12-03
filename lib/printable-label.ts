@@ -6,10 +6,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { labelOrderCode } from "./label-code";
 export type PrintableLabel = {sku:string;item_name:string;entry_date?:string;retail_gbp:number;order_number?:number};
-let fonts: {regular:Font;bold:Font} | undefined;
+let fonts: {bold:Font} | undefined;
 function labelFonts() {
   return fonts ||= {
-    regular:fontkit.create(readFileSync(path.join(process.cwd(),"assets/invoice-fonts/DejaVuSans.ttf"))),
     bold:fontkit.create(readFileSync(path.join(process.cwd(),"assets/invoice-fonts/DejaVuSans-Bold.ttf"))),
   };
 }
@@ -44,14 +43,14 @@ function nameLines(value:string,font:Font) {
   return lines.slice(0,2);
 }
 export function printableLabelSvg(p:PrintableLabel) {
-  const {regular,bold}=labelFonts();
-  const lines=[p.sku,labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",...nameLines(p.item_name,regular)];
-  const textWidth=Math.min(420,Math.max(...lines.map(line=>width(line,regular,27))));
+  const {bold}=labelFonts();
+  const lines=[p.sku,labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",...nameLines(p.item_name,bold)];
+  const textWidth=Math.min(420,Math.max(...lines.map(line=>width(line,bold,27))));
   const left=(LABEL_SVG_WIDTH-(200+28+textWidth))/2;
   const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ',`<svg x="${left}" y="54" width="200" height="200" `);
   const title=outlinedText("SHAPES & PIECES",bold,29,LABEL_SVG_WIDTH/2,39,660,true);
-  const baseline=154-(lines.length-1)*18+(regular.ascent+regular.descent)*27/regular.unitsPerEm/2;
-  const details=lines.map((line,i)=>outlinedText(line,regular,27,left+228,baseline+i*36,420)).join("");
+  const baseline=154-(lines.length-1)*18+(bold.ascent+bold.descent)*27/bold.unitsPerEm/2;
+  const details=lines.map((line,i)=>outlinedText(line,bold,27,left+228,baseline+i*36,420)).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${details}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
