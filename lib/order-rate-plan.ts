@@ -4,10 +4,10 @@ import {encodePrice,buildSku} from "./sku";
 import {generateBarcode} from "./barcode";
 import type {Product} from "./types";
 export type RateReservation={sku:string;product_id?:string|null};
-export function orderRatePlan(products:Product[],vendorCode:string,rate:number,reservations:RateReservation[]){
+export function orderRatePlan(products:Product[],vendorCode:string,rate:number,reservations:RateReservation[],shipping?:number){
  const used=new Set(reservations.map(r=>r.sku));
  return products.map(p=>{
-  const unit=calculatePricing({...p,exchange_rate:rate}).unit_gbp,encoded=encodePrice(unit);
+  const unit=calculatePricing({...p,exchange_rate:rate,shipping_percent:shipping??p.shipping_percent}).unit_gbp,encoded=encodePrice(unit);
   let sku=p.sku;
   if(!sku || sku.split('-')[1]!==encoded){
    sku=reservations.find(r=>r.product_id===p.id && r.sku.split('-')[1]===encoded)?.sku||null;

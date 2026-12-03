@@ -40,7 +40,7 @@ async function readDemo(): Promise<Demo> {
     });
     return { ...data, vendors, purchaseOrders:(data.purchaseOrders||[]).map((po:PurchaseOrder)=>{
       const rates=[...new Set(data.products.filter((p:Product)=>p.purchase_order_id===po.id).map((p:Product)=>Number(p.exchange_rate)))];
-      return {...po,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
+      return {...po,shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
     }), productTypes: data.productTypes || [],
       products: data.products.map((p: Product) => ({...p, product_type_id:p.product_type_id || null})),
       reservations: data.reservations || [] };
@@ -291,7 +291,7 @@ async function getReservation(token: string): Promise<SkuReservation | null> {
   return r[0] ? reservationRow(r[0]) : null;
 }
 export async function reserveSku(input: z.infer<typeof reservationSchema>, savedRate?: number) {
-  if(input.purchase_order_id){const po=await getPurchaseOrder(input.purchase_order_id);if(!po)throw new HttpError("Purchase order not found.",404);if(!po.exchange_rate)throw new HttpError("Set the exchange rate on this purchase order first.");savedRate=po.exchange_rate;input={...input,vendor_id:po.vendor_id,discount_percent:po.discount_percent};}
+  if(input.purchase_order_id){const po=await getPurchaseOrder(input.purchase_order_id);if(!po)throw new HttpError("Purchase order not found.",404);if(!po.exchange_rate)throw new HttpError("Set the exchange rate on this purchase order first.");savedRate=po.exchange_rate;input={...input,vendor_id:po.vendor_id,discount_percent:po.discount_percent,shipping_percent:po.shipping_percent};}
   const { vendors, settings } = await getConfig();
   const vendor = vendors.find((v) => v.id === input.vendor_id && v.active);
   if (!vendor) throw new HttpError("Select an active vendor.");
@@ -365,7 +365,7 @@ export async function saveProduct(
   let purchaseOrderRate:number|undefined;
   const purchaseOrderId=old?.purchase_order_id||input.purchase_order_id;
   if(old && input.purchase_order_id && old.purchase_order_id!==input.purchase_order_id)throw new HttpError("Purchase order membership cannot be changed.",409);
-  if(purchaseOrderId){const po=await getPurchaseOrder(purchaseOrderId);if(!po)throw new HttpError("Purchase order not found.",404);if(!po.exchange_rate)throw new HttpError("Set the exchange rate on this purchase order first.");purchaseOrderRate=po.exchange_rate;input={...input,purchase_order_id:po.id,vendor_id:po.vendor_id,entry_date:po.order_date,discount_percent:po.discount_percent};}
+  if(purchaseOrderId){const po=await getPurchaseOrder(purchaseOrderId);if(!po)throw new HttpError("Purchase order not found.",404);if(!po.exchange_rate)throw new HttpError("Set the exchange rate on this purchase order first.");purchaseOrderRate=po.exchange_rate;input={...input,purchase_order_id:po.id,vendor_id:po.vendor_id,entry_date:po.order_date,discount_percent:po.discount_percent,shipping_percent:po.shipping_percent};}
   if (id && !old) throw new HttpError("Product not found.", 404);
   if (old && !old.sku)
     throw new HttpError(
@@ -559,7 +559,7 @@ export async function deleteProduct(id: string, version: string) {
     throw new HttpError("This product changed. Refresh and try again.", 409);
 }
 
-function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,exchange_rate:row.exchange_rate===null?null:Number(row.exchange_rate),discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
+function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,shipping_percent:Number(row.shipping_percent),exchange_rate:row.exchange_rate===null?null:Number(row.exchange_rate),discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
 export async function listPurchaseOrders(filters:PurchaseOrderFilters={page:1}){
  if(demoMode()){
   const d=await readDemo();const rows=(d.purchaseOrders||[]).filter(o=>(!filters.vendor||o.vendor_id===filters.vendor)&&(!filters.from||o.order_date>=filters.from)&&(!filters.to||o.order_date<=filters.to)).sort((a,b)=>b.order_date.localeCompare(a.order_date)||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
@@ -573,7 +573,7 @@ export async function getPurchaseOrder(id:string):Promise<PurchaseOrder|null>{
  if(demoMode())return (await readDemo()).purchaseOrders?.find(o=>o.id===id)||null;
  const rows=await query<Record<string,unknown>>("select * from purchase_orders where id=$1",[id]);return rows[0]?orderRow(rows[0]):null;
 }
-export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number;exchange_rate:number}){
+export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number;exchange_rate:number;shipping_percent?:number}){
  if(demoMode())return mutateDemo(d=>{
   const v=d.vendors.find(v=>v.id===input.vendor_id&&v.active);if(!v)throw new HttpError("Select an active supplier.");
   d.purchaseOrders ||= [];const month=input.order_date.slice(0,7);
@@ -581,25 +581,27 @@ export async function createPurchaseOrder(input:{vendor_id:string;order_date:str
   while(d.purchaseOrders.some(o=>o.code===`${v.name}-${String(n).padStart(5,"0")}`))n++;
   if(n>99999)throw new HttpError("Supplier order sequence is exhausted.");
   const monthly=1+Math.max(0,...d.purchaseOrders.filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number));
-  const po:PurchaseOrder={exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
+  const po:PurchaseOrder={shipping_percent:input.shipping_percent??0,exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
  });
- try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3,$4)",[input.vendor_id,input.order_date,input.discount_percent,input.exchange_rate]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
+ try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3,$4,$5)",[input.vendor_id,input.order_date,input.discount_percent,input.exchange_rate,input.shipping_percent??0]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
 }
 
-export async function setPurchaseOrderRate(id:string,rate:number,version:string){
+export async function setPurchaseOrderTerms(id:string,changes:{exchange_rate?:number;shipping_percent?:number},version:string){
  for(let attempt=0;attempt<3;attempt++){
   const po=await getPurchaseOrder(id);if(!po)throw new HttpError("Purchase order not found.",404);
   if(po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
+  const rate=changes.exchange_rate??po.exchange_rate,shipping=changes.shipping_percent??po.shipping_percent;
+  if(!rate)throw new HttpError("Set the purchase order exchange rate first.");
   const {products}=await listProducts({purchase_order:id,page:1},true);
   const {vendors}=await getConfig();const vendor=vendors.find(v=>v.id===po.vendor_id);if(!vendor)throw new HttpError("Supplier not found.",404);
   const reservations=demoMode()?(await readDemo()).reservations:await query<{sku:string;product_id:string|null}>("select sku,product_id from sku_reservations where vendor_id=$1",[po.vendor_id]);
-  let plan;try{plan=orderRatePlan(products,vendor.pseudo_code,rate,reservations);}catch(e){throw new HttpError((e as Error).message,409);}
+  let plan;try{plan=orderRatePlan(products,vendor.pseudo_code,rate,reservations,shipping);}catch(e){throw new HttpError((e as Error).message,409);}
   if(demoMode())return mutateDemo(d=>{
    const current=d.purchaseOrders?.find(o=>o.id===id);
    const currentProducts=d.products.filter(p=>p.purchase_order_id===id);
    if(!current || current.updated_at!==version || currentProducts.length!==plan.length || plan.some(item=>!currentProducts.some(p=>p.id===item.id && p.updated_at===item.updated_at)))throw new HttpError("Order products changed. Refresh and retry.",409);
    if(plan.some(item=>d.reservations.some(r=>r.sku===item.sku && r.product_id!==item.id && !currentProducts.some(p=>p.id===item.id && p.sku===item.sku))))throw new HttpError("SKU conflict. Retry the rate change.",409);
-   const now=new Date().toISOString();current.exchange_rate=rate;current.updated_at=now;
+   const now=new Date().toISOString();current.exchange_rate=rate;current.shipping_percent=shipping;current.updated_at=now;
    for(const item of plan){
     const p=currentProducts.find(p=>p.id===item.id)!;
     if(p.sku!==item.sku){
@@ -608,12 +610,12 @@ export async function setPurchaseOrderRate(id:string,rate:number,version:string)
      if(existing)Object.assign(existing,{product_id:p.id,unit_gbp:item.unit_gbp,exchange_rate:rate,barcode_svg:item.barcode_svg,redeemed:true});
      else d.reservations.push({token:randomUUID(),sku:item.sku,product_id:p.id,vendor_id:p.vendor_id,unit_gbp:item.unit_gbp,exchange_rate:rate,barcode_svg:item.barcode_svg,redeemed:true});
     }
-    Object.assign(p,calculatePricing({...p,discount_percent:current.discount_percent,exchange_rate:rate}),{discount_percent:current.discount_percent,exchange_rate:rate,sku:item.sku,barcode_svg:item.barcode_svg,updated_at:now});
+    Object.assign(p,calculatePricing({...p,discount_percent:current.discount_percent,shipping_percent:shipping,exchange_rate:rate}),{discount_percent:current.discount_percent,shipping_percent:shipping,exchange_rate:rate,sku:item.sku,barcode_svg:item.barcode_svg,updated_at:now});
    }
    return {...current,products_updated:plan.length};
   });
   try{
-   const rows=await query<Record<string,unknown>>("select * from set_purchase_order_rate($1,$2,$3,$4::jsonb)",[id,rate,version,JSON.stringify(plan)]);
+   const rows=await query<Record<string,unknown>>("select * from set_purchase_order_terms($1,$2,$3,$4,$5::jsonb)",[id,rate,shipping,version,JSON.stringify(plan)]);
    return {...orderRow(rows[0]),products_updated:plan.length};
   }catch(e){const code=(e as {code?:string}).code;if(code==='23505')continue;if(code==='40001')throw new HttpError("Order products changed. Refresh and retry.",409);throw e;}
  }

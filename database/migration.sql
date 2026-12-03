@@ -323,6 +323,7 @@ begin
 end $$;
 
 -- A purchase order owns its exchange rate. Ambiguous historic rates remain unset.
+alter table public.purchase_orders add column if not exists shipping_percent numeric(7,2) not null default 0 check(shipping_percent>=0 and shipping_percent<=1000);
 alter table public.purchase_orders add column if not exists exchange_rate numeric(12,4) check(exchange_rate>0 and exchange_rate<=100000);
 alter table public.purchase_orders add column if not exists updated_at timestamptz not null default now();
 update public.purchase_orders po set exchange_rate=s.rate from
@@ -346,7 +347,7 @@ begin
   else select * into po from public.purchase_orders where id=new.purchase_order_id; end if;
   if not found then raise exception 'Purchase order not found' using errcode='23514'; end if;
   if po.exchange_rate is null then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
-  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;new.discount_percent:=po.discount_percent;new.exchange_rate:=po.exchange_rate;
+  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;new.discount_percent:=po.discount_percent;new.exchange_rate:=po.exchange_rate;new.shipping_percent:=po.shipping_percent;
  end if;
  return new;
 end $$;
@@ -361,11 +362,11 @@ end $$;
 drop trigger if exists product_order_reservation_guard on public.products;
 create trigger product_order_reservation_guard after insert on public.products for each row execute function public.validate_order_reservation();
 revoke all on function public.validate_order_reservation() from public;
-create or replace function public.set_purchase_order_rate(order_id uuid,rate numeric,version timestamptz,plan jsonb)
+create or replace function public.set_purchase_order_terms(order_id uuid,rate numeric,shipping numeric,version timestamptz,plan jsonb)
 returns setof public.purchase_orders language plpgsql set search_path=public as $$
 declare po public.purchase_orders%rowtype; item record; p public.products%rowtype; n integer;
 begin
- if rate is null or rate<=0 or rate>100000 then raise exception 'Invalid exchange rate' using errcode='23514'; end if;
+ if rate is null or rate<=0 or rate>100000 or shipping is null or shipping<0 or shipping>1000 then raise exception 'Invalid exchange rate or shipping percentage' using errcode='23514'; end if;
  select * into po from public.purchase_orders where id=order_id for update;
  if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
  perform id from public.products where purchase_order_id=order_id order by id for update;
@@ -375,7 +376,7 @@ begin
   select * into p from public.products where id=item.id and purchase_order_id=order_id;
   if not found or p.updated_at is distinct from item.updated_at then raise exception 'Order products changed. Refresh and retry.' using errcode='40001'; end if;
  end loop;
- update public.purchase_orders set exchange_rate=rate,updated_at=clock_timestamp() where id=order_id;
+ update public.purchase_orders set exchange_rate=rate,shipping_percent=shipping,updated_at=clock_timestamp() where id=order_id;
  for item in select * from jsonb_to_recordset(plan) as x(id uuid,updated_at timestamptz,sku text,barcode_svg text,unit_gbp numeric) loop
   select * into p from public.products where id=item.id;
   if item.sku is distinct from p.sku then
@@ -385,11 +386,26 @@ begin
    where sku_reservations.product_id=excluded.product_id and sku_reservations.redeemed;
    if not found then raise exception 'SKU conflict. Retry the rate change.' using errcode='23505'; end if;
   end if;
-  update public.products set exchange_rate=rate,sku=item.sku,barcode_svg=item.barcode_svg where id=item.id returning * into p;
+  update public.products set exchange_rate=rate,shipping_percent=shipping,sku=item.sku,barcode_svg=item.barcode_svg where id=item.id returning * into p;
   if p.unit_gbp is distinct from item.unit_gbp then raise exception 'Pricing changed. Refresh and retry.' using errcode='40001'; end if;
  end loop;
  return query select * from public.purchase_orders where id=order_id;
 end $$;
+revoke all on function public.set_purchase_order_terms(uuid,numeric,numeric,timestamptz,jsonb) from public;
+-- Keep the existing rate-only entry point compatible.
+create or replace function public.set_purchase_order_rate(order_id uuid,rate numeric,version timestamptz,plan jsonb)
+returns setof public.purchase_orders language sql set search_path=public as $$
+ select * from public.set_purchase_order_terms(order_id,rate,(select shipping_percent from public.purchase_orders where id=order_id),version,plan);
+$$;
 revoke all on function public.set_purchase_order_rate(uuid,numeric,timestamptz,jsonb) from public;
+create or replace function public.create_purchase_order(supplier uuid,purchase_date date,discount numeric,rate numeric,shipping numeric)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype;
+begin
+ if shipping is null or shipping<0 or shipping>1000 then raise exception 'Invalid shipping percentage' using errcode='23514'; end if;
+ select * into po from public.create_purchase_order(supplier,purchase_date,discount,rate);
+ return query update public.purchase_orders set shipping_percent=shipping where id=po.id returning *;
+end $$;
+revoke all on function public.create_purchase_order(uuid,date,numeric,numeric,numeric) from public;
 
 COMMIT;

@@ -3,7 +3,7 @@ import Image from "next/image";
 import { money } from "@/lib/client";
 import { labelOrderCode } from "@/lib/label-code";
 export type ProductLabelData = {
- id?: string; item_name: string; retail_gbp: number; sku: string | null;
+ quantity?:number; id?: string; item_name: string; retail_gbp: number; sku: string | null;
  barcode_svg: string | null; entry_date?: string; order_number?: number;
 };
 export function ProductLabel({product,showRetail=false}:{product:ProductLabelData;showRetail?:boolean}) {

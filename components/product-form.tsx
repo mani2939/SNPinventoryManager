@@ -92,7 +92,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
           discount_percent: String(initial.discount_percent),
           shipping_percent: String(initial.shipping_percent),
         }
-      : purchaseOrder ? {...blank(),vendor_id:purchaseOrder.vendor_id,entry_date:purchaseOrder.order_date,discount_percent:String(purchaseOrder.discount_percent)} : blank(),
+      : purchaseOrder ? {...blank(),vendor_id:purchaseOrder.vendor_id,entry_date:purchaseOrder.order_date,discount_percent:String(purchaseOrder.discount_percent),shipping_percent:String(purchaseOrder.shipping_percent)} : blank(),
   );
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
@@ -188,6 +188,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
     reservation.vendor_id === form.vendor_id &&
     reservation.unit_gbp === totals.unit_gbp;
   const labelProduct = {
+    quantity:Number(form.quantity),
     id: initial?.id,
     entry_date: form.entry_date,
     order_number: initial?.entry_date === form.entry_date && initial?.vendor_id === form.vendor_id ? initial?.order_number : undefined,

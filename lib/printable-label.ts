@@ -45,12 +45,14 @@ function nameLines(value:string,font:Font) {
 }
 export function printableLabelSvg(p:PrintableLabel) {
   const {regular,bold}=labelFonts();
-  const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ','<svg x="18" y="54" width="200" height="200" ');
+  const lines=[p.sku,labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",...nameLines(p.item_name,regular)];
+  const textWidth=Math.min(420,Math.max(...lines.map(line=>width(line,regular,27))));
+  const left=(LABEL_SVG_WIDTH-(200+28+textWidth))/2;
+  const qr=bwipjs.toSVG({bcid:"qrcode",text:p.sku,scale:3,padding:4,backgroundcolor:"FFFFFF"}).replace('<svg ',`<svg x="${left}" y="54" width="200" height="200" `);
   const title=outlinedText("SHAPES & PIECES",bold,29,LABEL_SVG_WIDTH/2,39,660,true);
-  const sku=outlinedText(p.sku,regular,27,246,112,420);
-  const code=outlinedText(labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",regular,27,246,153,420);
-  const description=nameLines(p.item_name,regular).map((line,i)=>outlinedText(line,regular,27,246,194+i*30,420)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${sku}${code}${description}</g></svg>`;
+  const baseline=154-(lines.length-1)*18+(regular.ascent+regular.descent)*27/regular.unitsPerEm/2;
+  const details=lines.map((line,i)=>outlinedText(line,regular,27,left+228,baseline+i*36,420)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${details}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
   return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).png().toBuffer();

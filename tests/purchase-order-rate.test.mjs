@@ -8,10 +8,10 @@ Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configu
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;globalThis.React=React;
 const {createRoot}=await import('react-dom/client');
 const {PurchaseOrderRate}=await import('../components/purchase-order-rate.tsx');
-async function mount(){
+async function mount(field="exchange_rate"){
  const node=document.createElement('div');document.body.appendChild(node);const root=createRoot(node);
- let order={id:'test-order',code:'Vendor-00001',exchange_rate:122,updated_at:'2026-12-03T10:00:00.000Z'};
- function render(){root.render(React.createElement(PurchaseOrderRate,{order,onSaved:updated=>{order=updated;render();}}));}
+ let order={id:'test-order',code:'Vendor-00001',exchange_rate:122,shipping_percent:0,updated_at:'2026-12-03T10:00:00.000Z'};
+ function render(){root.render(React.createElement(PurchaseOrderRate,{order,field,onSaved:updated=>{order=updated;render();}}));}
  await act(async()=>render());
  return {node,get order(){return order;},async cleanup(){await act(async()=>root.unmount());node.remove();}};
 }
@@ -37,5 +37,14 @@ test('failed saves retain the inline draft and prevent duplicate submissions whi
  assert.ok(view.node.querySelector('input').disabled);assert.ok([...view.node.querySelectorAll('button')].every(b=>b.disabled));assert.match(view.node.textContent,/Updating all products/);
  await act(async()=>resolve({ok:false,status:409,json:async()=>({error:'This purchase order changed. Refresh and retry.'})}));
  assert.equal(calls,1);assert.equal(view.order.exchange_rate,122);assert.equal(view.node.querySelector('input').value,'130');assert.match(view.node.querySelector('[role="alert"]').textContent,/Refresh and retry/);assert.equal(view.node.querySelector('input').disabled,false);
+ }finally{await view.cleanup();}
+});
+
+test('shipping edits send only the shipping change, including zero, and preserve the exchange rate',async()=>{
+ let body;globalThis.fetch=async(url,opts)=>{body=JSON.parse(opts.body);return {ok:true,status:200,json:async()=>({id:'test-order',code:'Vendor-00001',exchange_rate:122,shipping_percent:0,updated_at:'2026-12-03T12:00:00.000Z',products_updated:10})};};
+ const view=await mount('shipping_percent');try{
+ await click(view.node,'Edit shipping percentage for Vendor-00001');assert.equal(view.node.querySelector('input').min,'0');await change(view.node,'0');
+ await act(async()=>view.node.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
+ assert.deepEqual(body,{shipping_percent:0,updated_at:'2026-12-03T10:00:00.000Z'});assert.equal(view.order.exchange_rate,122);assert.match(view.node.textContent,/0%/);assert.match(view.node.textContent,/10 products updated/);
  }finally{await view.cleanup();}
 });

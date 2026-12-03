@@ -1,3 +1,4 @@
+import {labelQuantity} from "./label-quantity";
 import {PDFDocument} from "pdf-lib";
 import {printableLabelPng} from "./printable-label";
 import {LABEL_WIDTH_MM,LABEL_HEIGHT_MM} from "./label-size";
@@ -10,7 +11,9 @@ export async function barcodeLabelsPdf(products:Product[]) {
  for(const product of products){
   if(!product.sku)throw new Error("Some products need a SKU before labels can be printed.");
   const image=await doc.embedPng(await printableLabelPng({...product,sku:product.sku}));
-  const page=doc.addPage([width,height]);page.drawImage(image,{x:0,y:0,width,height});
+  for(let copy=0;copy<labelQuantity(product.quantity);copy++){
+   const page=doc.addPage([width,height]);page.drawImage(image,{x:0,y:0,width,height});
+  }
  }
  return doc.save();
 }
