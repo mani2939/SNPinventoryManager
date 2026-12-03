@@ -33,3 +33,5 @@ update products p set item_name=$1,description=$2,vendor_id=$3,entry_date=$4,pri
  discount_percent=$7,shipping_percent=$8,exchange_rate=$9,photo_key=$10,product_type_id=$13,
  sku=claim.sku,barcode_svg=claim.barcode_svg
 from claim where p.id=$11 and p.updated_at=$12 returning p.*`;
+
+export const savePurchaseOrderProductSql=saveNewProductSql.replace("barcode_svg,product_type_id\n","barcode_svg,product_type_id,purchase_order_id\n").replace("$13 from claim","$13,$14 from claim");

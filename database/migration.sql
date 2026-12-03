@@ -253,4 +253,73 @@ begin
 end $$;
 drop trigger if exists product_identity_guard on public.products;
 create trigger product_identity_guard after insert or update on public.products for each row execute function public.protect_product_identity();
+-- Explicit supplier purchase orders; existing products remain unassigned.
+create table if not exists public.purchase_orders(
+ id uuid primary key default gen_random_uuid(),
+ vendor_id uuid not null references public.vendors(id),
+ supplier_name text not null,
+ sequence_number integer not null check(sequence_number between 1 and 99999),
+ code text not null unique,
+ order_date date not null,
+ discount_percent numeric(5,2) not null default 0 check(discount_percent between 0 and 100),
+ order_month date not null,
+ monthly_order_number integer not null check(monthly_order_number>0),
+ created_at timestamptz not null default now(),
+ unique(vendor_id,sequence_number),unique(order_month,monthly_order_number)
+);
+alter table public.purchase_orders enable row level security;
+revoke all on public.purchase_orders from public;
+alter table public.products add column if not exists purchase_order_id uuid references public.purchase_orders(id);
+create index if not exists products_purchase_order_idx on public.products(purchase_order_id);
+create or replace function public.create_purchase_order(supplier uuid,purchase_date date,discount numeric)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare v public.vendors%rowtype; n integer; m date; monthly integer;
+begin
+ perform pg_advisory_xact_lock(hashtextextended(supplier::text,1946955346));
+ select * into v from public.vendors where id=supplier and active;
+ if not found then raise exception 'Select an active supplier' using errcode='23514'; end if;
+ if purchase_date is null or discount is null or discount<0 or discount>100 then raise exception 'Invalid purchase order values' using errcode='23514'; end if;
+ m:=date_trunc('month',purchase_date)::date;
+ perform pg_advisory_xact_lock(1946955345,extract(year from m)::int*12+extract(month from m)::int);
+ select coalesce(max(sequence_number),0)+1 into n from public.purchase_orders where vendor_id=supplier;
+ while n<=99999 and exists(select 1 from public.purchase_orders where code=v.name||'-'||lpad(n::text,5,'0')) loop n:=n+1; end loop;
+ if n>99999 then raise exception 'Supplier order sequence is exhausted' using errcode='23514'; end if;
+ select coalesce(max(number),0)+1 into monthly from (
+ select order_number as number from public.vendor_orders where order_month=m
+ union all select monthly_order_number from public.purchase_orders where order_month=m) s;
+ return query insert into public.purchase_orders(vendor_id,supplier_name,sequence_number,code,order_date,discount_percent,order_month,monthly_order_number)
+ values(v.id,v.name,n,v.name||'-'||lpad(n::text,5,'0'),purchase_date,discount,m,monthly) returning *;
+end $$;
+revoke all on function public.create_purchase_order(uuid,date,numeric) from public;
+create or replace function public.apply_purchase_order() returns trigger language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype;
+begin
+ if TG_OP='UPDATE' and new.purchase_order_id is distinct from old.purchase_order_id then raise exception 'Purchase order membership cannot be changed' using errcode='23514'; end if;
+ if new.purchase_order_id is not null then
+  select * into po from public.purchase_orders where id=new.purchase_order_id;
+  if not found then raise exception 'Purchase order not found' using errcode='23514'; end if;
+  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;new.discount_percent:=po.discount_percent;
+ end if;
+ return new;
+end $$;
+drop trigger if exists product_00_purchase_order on public.products;
+create trigger product_00_purchase_order before insert or update on public.products for each row execute function public.apply_purchase_order();
+revoke all on function public.apply_purchase_order() from public;
+create or replace function public.assign_vendor_order() returns trigger language plpgsql set search_path=public as $$
+declare m date; n integer;
+begin
+ if new.purchase_order_id is not null then
+  select monthly_order_number into new.order_number from public.purchase_orders where id=new.purchase_order_id;
+  return new;
+ end if;
+ m:=date_trunc('month',new.entry_date)::date;
+ perform pg_advisory_xact_lock(1946955345,(extract(year from m)::int*12+extract(month from m)::int));
+ select order_number into n from public.vendor_orders where vendor_id=new.vendor_id and purchase_date=new.entry_date;
+ if n is null then
+  select coalesce(max(number),0)+1 into n from (select order_number as number from public.vendor_orders where order_month=m union all select monthly_order_number from public.purchase_orders where order_month=m)s;
+  insert into public.vendor_orders values(new.vendor_id,new.entry_date,m,n);
+ end if;
+ new.order_number:=n;return new;
+end $$;
+
 COMMIT;

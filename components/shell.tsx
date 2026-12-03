@@ -50,13 +50,13 @@ export function Shell({
             { href: "/invoices/settings", label: "Invoice settings", icon: Settings },
           ] : [
             { href: "/inventory", label: "Inventory", icon: LayoutList },
-            { href: "/products/new", label: "Add product", icon: Plus },
+            { href: "/purchase-orders", label: "Purchase Orders", icon: ReceiptText },
             { href: "/settings", label: "Settings", icon: Settings },
           ]).map(({ href, label, icon: Icon }) => (
             <Link
               href={href}
               key={href}
-              className={pathname === href ? "nav-link active" : "nav-link"}
+              className={(pathname === href || (href === "/purchase-orders" && pathname.startsWith("/purchase-orders/"))) ? "nav-link active" : "nav-link"}
               aria-current={pathname === href ? "page" : undefined}
             >
               <Icon size={20} />
@@ -87,7 +87,7 @@ export function Shell({
             <span className="muted">
               {invoicing ? (pathname === "/invoices/settings" ? "Settings" : pathname === "/invoices/new" ? "New invoice" : "Invoices") : pathname === "/settings"
                 ? "Settings"
-                : pathname.includes("/products")
+                : pathname.startsWith("/purchase-orders") ? "Purchase Orders" : pathname.includes("/products")
                   ? "Product entry"
                   : "Collection"}
             </span>

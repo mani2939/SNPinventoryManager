@@ -8,12 +8,13 @@ import { HttpError } from "./http";
 import { calculatePricing } from "./pricing";
 import { buildSku, encodePrice, anonymousVendorCode } from "./sku";
 import { generateBarcode } from "./barcode";
-import { reserveSkuSql, saveNewProductSql, updateProductSkuSql } from "./product-sql";
+import { reserveSkuSql, saveNewProductSql, updateProductSkuSql, savePurchaseOrderProductSql } from "./product-sql";
 import { productFilter, inventorySummarySql, summarizeInventory, type ProductFilters } from "./inventory-summary";
-import type { Product, ProductType, Settings, Vendor, SkuReservation, InventoryTotals } from "./types";
+import type { PurchaseOrder, Product, ProductType, Settings, Vendor, SkuReservation, InventoryTotals } from "./types";
 import type { productSchema, reservationSchema } from "./validation";
 import type { z } from "zod";
 type Demo = {
+  purchaseOrders?:PurchaseOrder[];
   vendors: Vendor[];
   productTypes: ProductType[];
   settings: Settings;
@@ -216,6 +217,7 @@ export async function listProducts(f: Filters, all = false) {
     const rows = d.products
       .filter(
         (p) =>
+          (!f.purchase_order || p.purchase_order_id === f.purchase_order) &&
           (!f.vendor || p.vendor_id === f.vendor) &&
           (!f.from || p.entry_date >= f.from) &&
           (!f.to || p.entry_date <= f.to) &&
@@ -231,6 +233,7 @@ export async function listProducts(f: Filters, all = false) {
         .slice(all ? 0 : (f.page - 1) * 25, all ? undefined : f.page * 25)
         .map((p) => ({
           ...p,
+          purchase_order_code:d.purchaseOrders?.find(o=>o.id===p.purchase_order_id)?.code||null,
           vendors: {
             name:
               d.vendors.find((v) => v.id === p.vendor_id)?.name || "Unknown",
@@ -248,7 +251,7 @@ export async function listProducts(f: Filters, all = false) {
   const { params, clause } = productFilter(f);
   const [rows, summary] = await Promise.all([
     query<Record<string, unknown>>(
-      `select p.*,v.name as vendor_name,t.name as product_type_name from products p join vendors v on v.id=p.vendor_id left join product_types t on t.id=p.product_type_id ${clause} order by p.entry_date desc,p.created_at desc,p.id ${all ? "" : `limit 25 offset $${params.length + 1}`}`,
+      `select p.*,v.name as vendor_name,t.name as product_type_name,po.code as purchase_order_code from products p join vendors v on v.id=p.vendor_id left join product_types t on t.id=p.product_type_id left join purchase_orders po on po.id=p.purchase_order_id ${clause} order by p.entry_date desc,p.created_at desc,p.id ${all ? "" : `limit 25 offset $${params.length + 1}`}`,
       all ? params : [...params, (f.page - 1) * 25],
     ),
     query<Record<string, string>>(
@@ -283,6 +286,7 @@ async function getReservation(token: string): Promise<SkuReservation | null> {
   return r[0] ? reservationRow(r[0]) : null;
 }
 export async function reserveSku(input: z.infer<typeof reservationSchema>, savedRate?: number) {
+  if(input.purchase_order_id){const po=await getPurchaseOrder(input.purchase_order_id);if(!po)throw new HttpError("Purchase order not found.",404);input={...input,vendor_id:po.vendor_id,discount_percent:po.discount_percent};}
   const { vendors, settings } = await getConfig();
   const vendor = vendors.find((v) => v.id === input.vendor_id && v.active);
   if (!vendor) throw new HttpError("Select an active vendor.");
@@ -353,6 +357,9 @@ export async function saveProduct(
 ) {
   const { vendors, productTypes } = await getConfig();
   const old = id ? await getProduct(id) : null;
+  const purchaseOrderId=old?.purchase_order_id||input.purchase_order_id;
+  if(old && input.purchase_order_id && old.purchase_order_id!==input.purchase_order_id)throw new HttpError("Purchase order membership cannot be changed.",409);
+  if(purchaseOrderId){const po=await getPurchaseOrder(purchaseOrderId);if(!po)throw new HttpError("Purchase order not found.",404);input={...input,purchase_order_id:po.id,vendor_id:po.vendor_id,entry_date:po.order_date,discount_percent:po.discount_percent};}
   if (id && !old) throw new HttpError("Product not found.", 404);
   if (old && !old.sku)
     throw new HttpError(
@@ -426,12 +433,12 @@ export async function saveProduct(
         );
       d.vendorOrders ||= [];
       const month = input.entry_date.slice(0,7);
-      let order = d.vendorOrders.find(o => o.vendor_id === input.vendor_id && o.purchase_date === input.entry_date);
+      let order = input.purchase_order_id ? {order_number:d.purchaseOrders!.find(o=>o.id===input.purchase_order_id)!.monthly_order_number} : d.vendorOrders.find(o => o.vendor_id === input.vendor_id && o.purchase_date === input.entry_date);
       if (!order) {
-        order = {vendor_id:input.vendor_id,purchase_date:input.entry_date,order_number:1+Math.max(0,...d.vendorOrders.filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number))};
-        d.vendorOrders.push(order);
+        order = {vendor_id:input.vendor_id,purchase_date:input.entry_date,order_number:1+Math.max(0,...d.vendorOrders.filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number),...(d.purchaseOrders||[]).filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number))};
+        d.vendorOrders.push(order as {vendor_id:string;purchase_date:string;order_number:number});
       }
-      const order_number = order.order_number;
+      const order_number = input.purchase_order_id ? d.purchaseOrders!.find(o=>o.id===input.purchase_order_id)!.monthly_order_number : order.order_number;
       const now = new Date().toISOString();
       if (id) {
         const index = d.products.findIndex((p) => p.id === id);
@@ -496,8 +503,8 @@ export async function saveProduct(
       );
     } else {
       rows = await query<Record<string, unknown>>(
-        saveNewProductSql,
-        [...params, reserved!.token, pricing.unit_gbp,fields.product_type_id],
+        fields.purchase_order_id ? savePurchaseOrderProductSql : saveNewProductSql,
+        [...params, reserved!.token, pricing.unit_gbp,fields.product_type_id,...(fields.purchase_order_id?[fields.purchase_order_id]:[])],
       );
       if (!rows.length) {
         const saved = await query<Record<string, unknown>>(
@@ -544,4 +551,26 @@ export async function deleteProduct(id: string, version: string) {
   );
   if (!r.length)
     throw new HttpError("This product changed. Refresh and try again.", 409);
+}
+
+function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
+export async function listPurchaseOrders():Promise<PurchaseOrder[]>{
+ if(demoMode())return (await readDemo()).purchaseOrders?.slice().sort((a,b)=>b.order_date.localeCompare(a.order_date)||b.created_at.localeCompare(a.created_at))||[];
+ return (await query<Record<string,unknown>>("select * from purchase_orders order by order_date desc,created_at desc")).map(orderRow);
+}
+export async function getPurchaseOrder(id:string):Promise<PurchaseOrder|null>{
+ if(demoMode())return (await readDemo()).purchaseOrders?.find(o=>o.id===id)||null;
+ const rows=await query<Record<string,unknown>>("select * from purchase_orders where id=$1",[id]);return rows[0]?orderRow(rows[0]):null;
+}
+export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number}){
+ if(demoMode())return mutateDemo(d=>{
+  const v=d.vendors.find(v=>v.id===input.vendor_id&&v.active);if(!v)throw new HttpError("Select an active supplier.");
+  d.purchaseOrders ||= [];const month=input.order_date.slice(0,7);
+  let n=1+Math.max(0,...d.purchaseOrders.filter(o=>o.vendor_id===v.id).map(o=>o.sequence_number));
+  while(d.purchaseOrders.some(o=>o.code===`${v.name}-${String(n).padStart(5,"0")}`))n++;
+  if(n>99999)throw new HttpError("Supplier order sequence is exhausted.");
+  const monthly=1+Math.max(0,...d.purchaseOrders.filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number));
+  const po:PurchaseOrder={id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
+ });
+ try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3)",[input.vendor_id,input.order_date,input.discount_percent]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
 }

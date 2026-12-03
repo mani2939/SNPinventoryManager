@@ -21,7 +21,9 @@ const date = z
       new Date(v).toISOString().slice(0, 10) === v,
     "Invalid date",
   );
+export const purchaseOrderSchema=z.object({vendor_id:z.string().uuid(),order_date:date,discount_percent:decimal(0,100)});
 export const productSchema = z.object({
+  purchase_order_id:z.string().uuid().nullable().optional(),
   item_name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000),
   vendor_id: z.string().uuid(),
@@ -59,7 +61,7 @@ export const reservationSchema = productSchema.pick({
   quantity: true,
   discount_percent: true,
   shipping_percent: true,
-});
+}).extend({purchase_order_id:z.string().uuid().nullable().optional()});
 export const skuSchema = z
   .string()
   .trim()

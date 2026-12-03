@@ -135,9 +135,9 @@ export function InventoryTable() {
             A clear view of every piece and what it costs.
           </p>
         </div>
-        <Link className="button primary" href="/products/new">
+        <Link className="button primary" href="/purchase-orders">
           <Plus size={18} />
-          Add product
+          Purchase Orders
         </Link>
       </div>
       {message ? (
@@ -305,9 +305,9 @@ export function InventoryTable() {
                 ? "Try another barcode, vendor or date range."
                 : "Add a vendor and exchange rate in Settings, then record your first piece."}
             </p>
-            <Link href="/products/new" className="button primary">
+            <Link href="/purchase-orders" className="button primary">
               <Plus size={17} />
-              Add product
+              Purchase Orders
             </Link>
           </div>
         ) : (
@@ -321,6 +321,7 @@ export function InventoryTable() {
               <thead>
                 <tr>
                   <th>Product</th>
+                  <th>Purchase order</th>
                   <th>SKU</th>
                   <th>Vendor</th>
                   <th>Product type</th>
@@ -394,6 +395,7 @@ export function InventoryTable() {
                         </button>
                       </div>
                     </td>
+                    <td>{p.purchase_order_id ? <Link href={`/purchase-orders/${p.purchase_order_id}`}>{p.purchase_order_code || "View order"}</Link> : "Legacy stock"}</td>
                     <td>
                       <code className="sku-cell">
                         {p.sku || "Awaiting SKU backfill"}

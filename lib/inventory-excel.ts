@@ -5,7 +5,7 @@ import {labelOrderCode} from "./label-code";
 import type {Product} from "./types";
 import type {ProductFilters} from "./inventory-summary";
 const columns:[string,string,number][]=[
- ["label","Complete printable label",58],["id","Product ID",38],["item_name","Item name",28],["description","Description",40],
+ ["label","Complete printable label",58],["purchase_order_code","Purchase order",30],["purchase_order_id","Purchase order ID",38],["id","Product ID",38],["item_name","Item name",28],["description","Description",40],
  ["vendor","Vendor",24],["vendor_id","Vendor ID",38],["type","Product type",24],["product_type_id","Product type ID",38],
  ["entry_date","Purchase date",16],["sku","SKU",26],["qr","SKU & barcode (QR)",20],["barcode","Barcode (Code 128)",36],["order_code","Month–retail–order code",24],["order_number","Monthly order number",22],
  ["quantity","Quantity",12],["price_inr","Purchase price INR",22],["discount_percent","Discount %",15],["shipping_percent","Shipping %",15],

@@ -71,7 +71,7 @@ test("upgrading the previous schema assigns anonymous unique codes and preserves
     {
       const {updated_at, ...after}=(await pg.query("select * from products")).rows[0];
       const {updated_at: previousUpdate, ...original}=before;
-      assert.deepEqual(after,{...original,product_type_id:null,order_number:1});
+      assert.deepEqual(after,{...original,product_type_id:null,order_number:1,purchase_order_id:null});
       assert.ok(updated_at >= previousUpdate);
     }
     await pg.query("update vendors set name='Renamed supplier',pseudo_code='Q99' where id=$1",[ids[0]]);
@@ -80,7 +80,7 @@ test("upgrading the previous schema assigns anonymous unique codes and preserves
     {
       const {updated_at, ...after}=(await pg.query("select * from products")).rows[0];
       const {updated_at: previousUpdate, ...original}=before;
-      assert.deepEqual(after,{...original,product_type_id:null,order_number:1});
+      assert.deepEqual(after,{...original,product_type_id:null,order_number:1,purchase_order_id:null});
       assert.ok(updated_at >= previousUpdate);
     }
     await assert.rejects(()=>pg.query("insert into vendors(name,pseudo_code) values('Duplicate','Q99')"));

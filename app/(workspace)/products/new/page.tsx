@@ -1,4 +1,2 @@
-import { ProductForm } from "@/components/product-form";
-export default function Page() {
-  return <ProductForm />;
-}
+import {redirect} from "next/navigation";
+export default function Page(){redirect("/purchase-orders");}
