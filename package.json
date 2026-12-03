@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/pricing.test.ts tests/database.test.ts tests/sku.test.ts tests/migration.test.mjs tests/auth-config.test.mjs tests/inventory-summary.test.ts tests/invoices.test.ts tests/label-orders.test.ts tests/inventory-excel.test.ts tests/printable-label.test.ts tests/purchase-orders.test.ts tests/label-pdf.test.ts tests/product-camera.test.mjs tests/order-rate.test.ts tests/purchase-order-list.test.ts tests/purchase-order-rate.test.mjs tests/purchase-order-notes.test.ts tests/purchase-order-notes-ui.test.mjs tests/purchase-order-date.test.ts tests/purchase-order-date-ui.test.mjs",
+    "test": "node --import tsx --test tests/pricing.test.ts tests/database.test.ts tests/sku.test.ts tests/migration.test.mjs tests/auth-config.test.mjs tests/inventory-summary.test.ts tests/invoices.test.ts tests/label-orders.test.ts tests/inventory-excel.test.ts tests/printable-label.test.ts tests/purchase-orders.test.ts tests/label-pdf.test.ts tests/product-camera.test.mjs tests/order-rate.test.ts tests/purchase-order-list.test.ts tests/purchase-order-rate.test.mjs tests/purchase-order-notes.test.ts tests/purchase-order-notes-ui.test.mjs tests/purchase-order-date.test.ts tests/purchase-order-date-ui.test.mjs tests/purchase-order-delete.test.ts tests/purchase-order-delete-ui.test.mjs",
     "test:e2e": "playwright test",
     "password:hash": "node scripts/password-hash.mjs",
     "backfill:skus": "node --env-file=.env.local --import tsx scripts/backfill-skus.ts",

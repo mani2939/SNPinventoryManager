@@ -287,6 +287,7 @@ drop trigger if exists po_month_number_reservation on public.purchase_orders;
 create trigger po_month_number_reservation after insert on public.purchase_orders for each row execute function public.reserve_po_month_number();
 revoke all on function public.reserve_po_month_number() from public;
 
+alter table public.purchase_orders add column if not exists deleted_at timestamptz;
 alter table public.purchase_orders enable row level security;
 revoke all on public.purchase_orders from public;
 alter table public.products add column if not exists purchase_order_id uuid references public.purchase_orders(id);
@@ -368,6 +369,7 @@ begin
   if TG_OP='INSERT' then select * into po from public.purchase_orders where id=new.purchase_order_id for share;
   else select * into po from public.purchase_orders where id=new.purchase_order_id; end if;
   if not found then raise exception 'Purchase order not found' using errcode='23514'; end if;
+  if po.deleted_at is not null then raise exception 'Purchase order was deleted' using errcode='23514'; end if;
   if po.exchange_rate is null then
    if TG_OP='INSERT' then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
    if row(new.price_inr,new.quantity,new.discount_percent,new.shipping_percent,new.exchange_rate) is distinct from row(old.price_inr,old.quantity,old.discount_percent,old.shipping_percent,old.exchange_rate) then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
@@ -394,7 +396,7 @@ returns setof public.purchase_orders language plpgsql set search_path=public as 
 declare po public.purchase_orders%rowtype; item record; p public.products%rowtype; n integer;
 begin
  if rate is null or rate<=0 or rate>100000 or shipping is null or shipping<0 or shipping>1000 then raise exception 'Invalid exchange rate or shipping percentage' using errcode='23514'; end if;
- select * into po from public.purchase_orders where id=order_id for update;
+ select * into po from public.purchase_orders where id=order_id and deleted_at is null for update;
  if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
  perform id from public.products where purchase_order_id=order_id order by id for update;
  select count(*) into n from public.products where purchase_order_id=order_id;
@@ -454,7 +456,7 @@ returns setof public.purchase_orders language plpgsql set search_path=public as 
 declare po public.purchase_orders%rowtype; m date; monthly integer;
 begin
  if purchase_date is null then raise exception 'Set a valid order date' using errcode='23514'; end if;
- select * into po from public.purchase_orders where id=order_id for update;
+ select * into po from public.purchase_orders where id=order_id and deleted_at is null for update;
  if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
  m:=date_trunc('month',purchase_date)::date;
  monthly:=po.monthly_order_number;
@@ -474,5 +476,22 @@ begin
  return query select * from public.purchase_orders where id=order_id;
 end $$;
 revoke all on function public.set_purchase_order_date(uuid,date,timestamptz) from public;
+
+
+-- Keep the order identity reserved, while deleting its inventory atomically.
+create or replace function public.delete_purchase_order(order_id uuid,version timestamptz,expected_count integer)
+returns integer language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype; n integer;
+begin
+ select * into po from public.purchase_orders where id=order_id and deleted_at is null for update;
+ if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
+ select count(*) into n from public.products where purchase_order_id=order_id;
+ if expected_count is null or expected_count<>n then raise exception 'Order products changed. Refresh and confirm again.' using errcode='40001'; end if;
+ update public.purchase_orders set deleted_at=clock_timestamp(),updated_at=clock_timestamp() where id=order_id;
+ delete from public.products where purchase_order_id=order_id;
+ get diagnostics n=row_count;
+ return n;
+end $$;
+revoke all on function public.delete_purchase_order(uuid,timestamptz,integer) from public;
 
 COMMIT;
