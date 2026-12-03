@@ -9,7 +9,7 @@ test('label text is outlined with bundled fonts, without system font dependencie
  assert.match(svg,/<path transform="translate/);
  assert.ok((svg.match(/<path transform=/g)||[]).length>30);
  const png=await printableLabelPng(sample);
- const metadata=await sharp(png).metadata();assert.equal(metadata.width,1200);assert.equal(metadata.height,540);
+ const metadata=await sharp(png).metadata();assert.equal(metadata.width,1368);assert.equal(metadata.height,540);
  // Ensure the company title and each text row have actual rendered dark pixels.
  for(const top of [20,170,260,340]){
    const {data}=await sharp(png).extract({left:top===20?250:490,top,width:600,height:70}).removeAlpha().raw().toBuffer({resolveWithObject:true});

@@ -28,6 +28,7 @@ test('Excel includes all matching rows, typed amounts, SKU, QR/barcode images an
  const fullLabel=sheet.getImages().find(image=>image.range.tl.col<1)!;
  assert.deepEqual(loaded.getImage(Number(fullLabel.imageId)).buffer,await printableLabelPng({...products[0],sku:products[0].sku!}));
  assert.equal(printSheet.rowCount,30);
+ assert.equal(printSheet.getRow(1).height,42.52);
  assert.equal(printSheet.pageSetup.printArea,'A1:A30');
  assert.ok(sheet.autoFilter);
  assert.equal(sheet.views[0].state,'frozen');

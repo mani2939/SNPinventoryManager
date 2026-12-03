@@ -9,7 +9,7 @@ A Vercel-ready jewellery inventory app using Next.js 16.3.8, React 19.3, TypeScr
 - Product creation, editing and deletion.
 - Automatic BACKGROUND SKU encoding and a saved Code 128 barcode shown before product saving.
 - Exact barcode lookup using a USB/Bluetooth keyboard scanner, manual SKU entry or a camera.
-- Product-name, GBP retail-price and barcode labels, with printing directly from the SKU card before or after saving. Supports 70 × 40 mm and 100 × 50 mm labels and multiple copies.
+- Product-name, GBP retail-price and barcode labels, with printing directly from the SKU card before or after saving. Supports 38 × 15 mm and 100 × 50 mm labels and multiple copies.
 - Item name, description, vendor dropdown, date (auto-filled for Europe/London), INR price per piece, quantity, discount percentage and shipping percentage.
 - Automatic purchase totals, shipping amount, final landed total, batch GBP total, GBP cost per piece and 3× retail price per piece.
 - Inventory table with barcode, vendor and inclusive date filters, all pricing fields, photos, descriptions and 25-row pagination.
@@ -258,7 +258,7 @@ In Inventory, focus **Scan barcode or enter SKU**, scan with a USB/Bluetooth key
 
 Labels follow the supplied reference: **product name → large GBP retail price → barcode → full SKU**, centred in black on white. The product's SKU card previews this same layout. The retail price uses the existing 3× GBP cost calculation.
 
-Click **Print barcode labels** on the **SKU & barcode** card to open the printer without leaving your entry. It works for new products once the name, costs and reserved barcode are ready, and for saved products. Select 1–1,000 copies and 70 × 40 mm or 100 × 50 mm labels, then click **Print labels**. Retail price is included by default; it can be hidden in the print options. Close the printer with its button or Escape; your entry remains in place. Only labels appear in printed output.
+Click **Print barcode labels** on the **SKU & barcode** card to open the printer without leaving your entry. It works for new products once the name, costs and reserved barcode are ready, and for saved products. Select 1–1,000 copies and 38 × 15 mm or 100 × 50 mm labels, then click **Print labels**. Retail price is included by default; it can be hidden in the print options. Close the printer with its button or Escape; your entry remains in place. Only labels appear in printed output.
 
 Printing from an entry uses its current name and calculated retail price, including unsaved edits, with the reserved/stored barcode. Printing does not save the product: save a new entry so scanning can find it in inventory; save edits to update labels printed later from the inventory row. The saved-row printer action and product label page remain available and use saved product data.
 
@@ -314,10 +314,12 @@ Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU 
 
 Use **Download Excel** at the top right of the Product register. The workbook includes every matching product across all pages, using the current vendor, purchase-date and SKU filters. Products contains stored product details and pricing, SKU, embedded QR and Code 128 images, monthly order number and month–retail–order code. Filters records the selection and export time. Purchase dates and amounts remain sortable Excel values. Product photos are referenced by their storage key.
 
-The **Complete printable label** column embeds the same rendered label image used by the app: company heading, QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per product row and a page break after each label. Select 70 × 40 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. This prints one label for each product record, not one per unit of stock.
+The **Complete printable label** column embeds the same rendered label image used by the app: company heading, QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per product row and a page break after each label. Select 38 × 15 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. This prints one label for each product record, not one per unit of stock.
 
 ## Purchase orders
 
 Use **Purchase Orders** to select an active supplier from Vendors, choose the order date and set its discount. Each supplier has its own five-digit sequence (`Supplier Name-00001`, `Supplier Name-00002`), retained across months. The generated ID links to the order’s product register and **Add product** action. Products inherit the supplier, date and discount, which are enforced on the server and by a database trigger. Linked products also appear in Inventory and Excel exports with their Purchase Order reference.
 
 The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. Order terms are set at creation; this version does not provide order editing or deletion.
+
+Use **Download barcode labels** in the Product register to download only the filtered labels as a PDF, with one 38 × 15 mm page per product record across all pages. Select 38 × 15 mm stock and print all pages at Actual size / 100%. The full Excel download remains available.

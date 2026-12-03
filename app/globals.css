@@ -1837,3 +1837,8 @@ tbody tr:hover {
 .product-label .complete-product-label { width:100%; height:auto; display:block; object-fit:contain; }
 
 .po-form {padding:24px;margin-bottom:24px;}.po-form h2{margin-bottom:20px}.po-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px;padding:24px;margin-bottom:24px}.po-summary div{display:flex;flex-direction:column;gap:8px}.po-summary span,.po-summary small{color:var(--muted);overflow-wrap:anywhere}.po-summary strong{font-size:22px}.po-empty{padding:32px}.po-empty p{margin:12px 0 20px}
+
+/* Keep preview and printed content within the only supported 38 × 15 mm stock. */
+.printed-label {padding:0;}
+.printed-label .product-label {padding:0;border:0;border-radius:0;height:100%;gap:0;}
+.printed-label .complete-product-label {width:100%;height:100%;object-fit:contain;}
