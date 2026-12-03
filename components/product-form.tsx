@@ -97,7 +97,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
   const [rate, setRate] = useState<number | null>(
-    initial?.exchange_rate || null,
+    purchaseOrder?.exchange_rate || initial?.exchange_rate || null,
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -122,7 +122,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
         if (live) {
           setVendors(v.vendors);
           setProductTypes(v.productTypes);
-          if (!initial) setRate(v.settings.exchange_rate);
+          if (!initial) setRate(purchaseOrder?.exchange_rate || null);
         }
       })
       .catch((e) => {
@@ -134,7 +134,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
     return () => {
       live = false;
     };
-  }, [initial]);
+  }, [initial,purchaseOrder?.exchange_rate]);
   useEffect(
     () => () => {
       if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
@@ -357,8 +357,8 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
       ) : null}
       {!loading && (!rate || !vendors.some((v) => v.active)) ? (
         <div className="notice">
-          Add an active vendor and your exchange rate in{" "}
-          <Link href="/settings">Settings</Link> before saving a product.
+          Set an active vendor and the exchange rate in{" "}
+          <Link href={purchaseOrder ? `/purchase-orders/${purchaseOrder.id}` : "/settings"}>{purchaseOrder ? "this purchase order" : "Settings"}</Link> before saving a product.
         </div>
       ) : null}
       <form onSubmit={save} className="product-layout">

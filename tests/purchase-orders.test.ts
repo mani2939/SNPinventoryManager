@@ -18,7 +18,7 @@ test('supplier purchase orders number independently, apply discounts and retain 
  const a=(await pg.query<{id:string}>("insert into vendors(name,pseudo_code) values('Supplier A','AAA') returning id")).rows[0].id;
  const b=(await pg.query<{id:string}>("insert into vendors(name,pseudo_code) values('Supplier B','BBB') returning id")).rows[0].id;
  type PO={id:string;code:string;monthly_order_number:number};
- const create=async(vendor:string,date='2026-12-01',discount=10)=>(await pg.query<PO>('select * from create_purchase_order($1,$2,$3)',[vendor,date,discount])).rows[0];
+ const create=async(vendor:string,date='2026-12-01',discount=10)=>(await pg.query<PO>('select * from create_purchase_order($1,$2,$3,$4)',[vendor,date,discount,100])).rows[0];
  const first=await create(a),second=await create(a),other=await create(b),nextMonth=await create(a,'2027-01-01');
  assert.equal(first.code,'Supplier A-00001');assert.equal(second.code,'Supplier A-00002');assert.equal(other.code,'Supplier B-00001');assert.equal(nextMonth.code,'Supplier A-00003');
  assert.deepEqual([first,second,other,nextMonth].map(p=>p.monthly_order_number),[1,2,3,1]);
