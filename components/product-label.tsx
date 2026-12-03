@@ -12,7 +12,7 @@ export function ProductLabel({product,showRetail=false}:{product:ProductLabelDat
  if(product.entry_date)query.set("date",product.entry_date);
  if(product.order_number)query.set("order",String(product.order_number));
  return <div className="product-label jewellery-qr-label">
-  <Image className="complete-product-label" unoptimized src={`/api/product-label?${query}`} width={LABEL_SVG_WIDTH} height={LABEL_SVG_HEIGHT} alt={`SHAPES & PIECES label: ${product.sku}, ${labelOrderCode(product.entry_date,product.retail_gbp,product.order_number)||"order pending"}, ${product.item_name}`} />
+  <Image className="complete-product-label" loading="eager" unoptimized src={`/api/product-label?${query}`} width={LABEL_SVG_WIDTH} height={LABEL_SVG_HEIGHT} alt={`SHAPES & PIECES label: ${product.sku}, ${labelOrderCode(product.entry_date,product.retail_gbp,product.order_number)||"order pending"}, ${product.item_name}`} />
   {!product.order_number ? <div className="label-order-pending">Save product to assign order code</div> : null}
   {showRetail ? <strong className="label-price">{money(product.retail_gbp,"GBP")}</strong> : null}
  </div>;

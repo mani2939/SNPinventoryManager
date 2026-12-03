@@ -21,5 +21,11 @@ test('purchase order creation owns product entry and inventory links',async({pag
  await expect(page.getByRole('link',{name:'PO test piece',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Inventory',exact:true}).click();
  const row=page.locator('tbody tr').filter({has:page.getByRole('link',{name:'PO test piece',exact:true})});await expect(row).toContainText(supplier+'-00001');await expect(row).toContainText('10%');
+ await page.getByRole('link',{name:'Purchase Orders',exact:true}).first().click();
+ await page.context().addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printCalled='true';};});
+ const orderRow=page.locator('tbody tr').filter({has:page.getByRole('link',{name:supplier+'-00001',exact:true})});
+ const popupPromise=page.context().waitForEvent('page');await orderRow.getByRole('button',{name:'Print Bar codes',exact:true}).click();
+ const popup=await popupPromise;await expect(popup.locator('.printed-label')).toHaveCount(1);
+ await expect(popup.locator('html')).toHaveAttribute('data-print-called','true');await popup.close();
  await page.goto('/products/new');await expect(page).toHaveURL(/purchase-orders$/);
 });
