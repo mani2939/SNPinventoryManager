@@ -323,3 +323,5 @@ Use **Purchase Orders** to select an active supplier from Vendors, choose the or
 The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. Order terms are set at creation; this version does not provide order editing or deletion.
 
 Use **Download barcode labels** in the Product register to download only the filtered labels as a PDF, with one 38 × 15 mm page per product record across all pages. Select 38 × 15 mm stock and print all pages at Actual size / 100%. The full Excel download remains available.
+
+In the Purchase Orders list, use **Print Bar codes** on an order to open all of its product labels in one print job. The view waits for every label image before opening the print dialog. Select 38 × 15 mm stock, print all pages at 100%, and turn off browser headers/footers. The button prints one label per product record. Empty orders and products missing SKUs show a message instead of printing an incomplete batch.
