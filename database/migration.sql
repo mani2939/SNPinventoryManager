@@ -322,4 +322,74 @@ begin
  new.order_number:=n;return new;
 end $$;
 
+-- A purchase order owns its exchange rate. Ambiguous historic rates remain unset.
+alter table public.purchase_orders add column if not exists exchange_rate numeric(12,4) check(exchange_rate>0 and exchange_rate<=100000);
+alter table public.purchase_orders add column if not exists updated_at timestamptz not null default now();
+update public.purchase_orders po set exchange_rate=s.rate from
+ (select purchase_order_id,min(exchange_rate) rate from public.products where purchase_order_id is not null group by purchase_order_id having count(distinct exchange_rate)=1)s
+ where po.id=s.purchase_order_id and po.exchange_rate is null;
+create or replace function public.create_purchase_order(supplier uuid,purchase_date date,discount numeric,rate numeric)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype;
+begin
+ if rate is null or rate<=0 or rate>100000 then raise exception 'Set a valid exchange rate' using errcode='23514'; end if;
+ select * into po from public.create_purchase_order(supplier,purchase_date,discount);
+ return query update public.purchase_orders set exchange_rate=rate where id=po.id returning *;
+end $$;
+revoke all on function public.create_purchase_order(uuid,date,numeric,numeric) from public;
+create or replace function public.apply_purchase_order() returns trigger language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype;
+begin
+ if TG_OP='UPDATE' and new.purchase_order_id is distinct from old.purchase_order_id then raise exception 'Purchase order membership cannot be changed' using errcode='23514'; end if;
+ if new.purchase_order_id is not null then
+  if TG_OP='INSERT' then select * into po from public.purchase_orders where id=new.purchase_order_id for share;
+  else select * into po from public.purchase_orders where id=new.purchase_order_id; end if;
+  if not found then raise exception 'Purchase order not found' using errcode='23514'; end if;
+  if po.exchange_rate is null then raise exception 'Set the purchase order exchange rate first' using errcode='23514'; end if;
+  new.vendor_id:=po.vendor_id;new.entry_date:=po.order_date;new.discount_percent:=po.discount_percent;new.exchange_rate:=po.exchange_rate;
+ end if;
+ return new;
+end $$;
+-- Reject reservations made against an old order rate, including racing inserts.
+create or replace function public.validate_order_reservation() returns trigger language plpgsql set search_path=public as $$
+begin
+ if new.purchase_order_id is not null and not exists(select 1 from public.sku_reservations r where r.sku=new.sku and r.redeemed and r.vendor_id=new.vendor_id and r.exchange_rate=new.exchange_rate and r.unit_gbp=new.unit_gbp and r.barcode_svg=new.barcode_svg and (r.product_id is null or r.product_id=new.id)) then
+  raise exception 'The order rate changed. Generate a new SKU and retry.' using errcode='23514';
+ end if;
+ return new;
+end $$;
+drop trigger if exists product_order_reservation_guard on public.products;
+create trigger product_order_reservation_guard after insert on public.products for each row execute function public.validate_order_reservation();
+revoke all on function public.validate_order_reservation() from public;
+create or replace function public.set_purchase_order_rate(order_id uuid,rate numeric,version timestamptz,plan jsonb)
+returns setof public.purchase_orders language plpgsql set search_path=public as $$
+declare po public.purchase_orders%rowtype; item record; p public.products%rowtype; n integer;
+begin
+ if rate is null or rate<=0 or rate>100000 then raise exception 'Invalid exchange rate' using errcode='23514'; end if;
+ select * into po from public.purchase_orders where id=order_id for update;
+ if not found or po.updated_at is distinct from version then raise exception 'Purchase order changed. Refresh and retry.' using errcode='40001'; end if;
+ perform id from public.products where purchase_order_id=order_id order by id for update;
+ select count(*) into n from public.products where purchase_order_id=order_id;
+ if plan is null or jsonb_typeof(plan) is distinct from 'array' or jsonb_array_length(plan)<>n or (select count(distinct value->>'id') from jsonb_array_elements(plan))<>n then raise exception 'Order products changed. Refresh and retry.' using errcode='40001'; end if;
+ for item in select * from jsonb_to_recordset(plan) as x(id uuid,updated_at timestamptz,sku text,barcode_svg text,unit_gbp numeric) loop
+  select * into p from public.products where id=item.id and purchase_order_id=order_id;
+  if not found or p.updated_at is distinct from item.updated_at then raise exception 'Order products changed. Refresh and retry.' using errcode='40001'; end if;
+ end loop;
+ update public.purchase_orders set exchange_rate=rate,updated_at=clock_timestamp() where id=order_id;
+ for item in select * from jsonb_to_recordset(plan) as x(id uuid,updated_at timestamptz,sku text,barcode_svg text,unit_gbp numeric) loop
+  select * into p from public.products where id=item.id;
+  if item.sku is distinct from p.sku then
+   insert into public.sku_reservations(sku,vendor_id,unit_gbp,exchange_rate,barcode_svg,redeemed,product_id)
+   values(item.sku,p.vendor_id,item.unit_gbp,rate,item.barcode_svg,true,p.id)
+   on conflict(sku) do update set unit_gbp=excluded.unit_gbp,exchange_rate=excluded.exchange_rate,barcode_svg=excluded.barcode_svg
+   where sku_reservations.product_id=excluded.product_id and sku_reservations.redeemed;
+   if not found then raise exception 'SKU conflict. Retry the rate change.' using errcode='23505'; end if;
+  end if;
+  update public.products set exchange_rate=rate,sku=item.sku,barcode_svg=item.barcode_svg where id=item.id returning * into p;
+  if p.unit_gbp is distinct from item.unit_gbp then raise exception 'Pricing changed. Refresh and retry.' using errcode='40001'; end if;
+ end loop;
+ return query select * from public.purchase_orders where id=order_id;
+end $$;
+revoke all on function public.set_purchase_order_rate(uuid,numeric,timestamptz,jsonb) from public;
+
 COMMIT;

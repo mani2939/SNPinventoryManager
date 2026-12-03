@@ -49,8 +49,8 @@ export function Shell({
             { href: "/invoices/new", label: "Create invoice", icon: Plus },
             { href: "/invoices/settings", label: "Invoice settings", icon: Settings },
           ] : [
-            { href: "/inventory", label: "Inventory", icon: LayoutList },
             { href: "/purchase-orders", label: "Purchase Orders", icon: ReceiptText },
+            { href: "/inventory", label: "Inventory", icon: LayoutList },
             { href: "/settings", label: "Settings", icon: Settings },
           ]).map(({ href, label, icon: Icon }) => (
             <Link

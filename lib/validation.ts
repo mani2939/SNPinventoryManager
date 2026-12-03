@@ -21,7 +21,8 @@ const date = z
       new Date(v).toISOString().slice(0, 10) === v,
     "Invalid date",
   );
-export const purchaseOrderSchema=z.object({vendor_id:z.string().uuid(),order_date:date,discount_percent:decimal(0,100)});
+export const purchaseOrderRateSchema=z.object({exchange_rate:decimal(0.0001,100000,4),updated_at:z.string().min(1).max(100).refine(v=>!Number.isNaN(Date.parse(v)),"Invalid version")});
+export const purchaseOrderSchema=z.object({exchange_rate:decimal(0.0001,100000,4),vendor_id:z.string().uuid(),order_date:date,discount_percent:decimal(0,100)});
 export const productSchema = z.object({
   purchase_order_id:z.string().uuid().nullable().optional(),
   item_name: z.string().trim().min(1).max(200),

@@ -6,11 +6,10 @@ test('purchase order creation owns product entry and inventory links',async({pag
  let code='';for(let n=5000;!code;n++){const candidate=n.toString(36).toUpperCase().padStart(3,'0');if(!config.vendors.some((v:{pseudo_code:string})=>v.pseudo_code===candidate))code=candidate;}
  const supplier='PO supplier '+Date.now();
  const vendor=await (await page.request.post('/api/vendors',{headers,data:{name:supplier,pseudo_code:code}})).json();
- expect((await page.request.patch('/api/config',{headers,data:{exchange_rate:100}})).ok()).toBe(true);
  await page.getByRole('link',{name:'Purchase Orders',exact:true}).first().click();
  await expect(page.getByRole('link',{name:'Add product',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'New purchase order',exact:true}).click();
- await page.getByLabel('Supplier name').selectOption(vendor.id);await page.getByLabel('Date',{exact:true}).fill('2026-12-03');await page.getByLabel('Discount (%)',{exact:true}).fill('10');
+ await page.getByLabel('Supplier name').selectOption(vendor.id);await page.getByLabel('Date',{exact:true}).fill('2026-12-03');await page.getByLabel('Discount (%)',{exact:true}).fill('10');await page.getByLabel('INR per 1 GBP',{exact:true}).fill('100');
  await page.getByRole('button',{name:'Create purchase order',exact:true}).click();
  await expect(page.getByRole('heading',{name:supplier+'-00001',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Add product',exact:true}).click();

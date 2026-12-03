@@ -64,7 +64,7 @@ Then run:
 npm run dev
 ```
 
-Open http://localhost:3000 and sign in with your configured inventory account. Add vendors with unique codes and an exchange rate in Settings before entering products; configure your product types there too. Local demo data and photos live under `.demo-data/`; no sample inventory is preloaded. This mode is disabled when `NODE_ENV=production` or `VERCEL` is set. It is not production persistence.
+Open http://localhost:3000 and sign in with your configured inventory account. Add vendors with unique codes and product types in Settings, then create a Purchase Order with its exchange rate before entering products. Local demo data and photos live under `.demo-data/`; no sample inventory is preloaded. This mode is disabled when `NODE_ENV=production` or `VERCEL` is set. It is not production persistence.
 
 For real services, copy `.env.example` to `.env.local`, supply the values described below, and set `DEMO_MODE=false`.
 
@@ -81,7 +81,7 @@ For real services, copy `.env.example` to `.env.local`, supply the values descri
 
 Each Vercel deployment (Production and Preview) creates/verifies all nine app tables, supporting indexes/keys, price, product-type and identity triggers, login limiter and settings row. Creation and verification run in one PostgreSQL transaction with a transaction-level advisory lock, so simultaneous builds wait rather than changing the schema together. Existing inventory, photos, reserved SKUs, vendors and exchange rates are preserved on repeated builds. If connectivity, owner permissions, SQL or verification fails, the transaction rolls back and the build exits nonzero before Next.js builds. Error logs show the stage and PostgreSQL code without the connection string. Vercel builds also validate admin password-hash and session-secret configuration before starting migration.
 
-The successful build log contains **`Database schema verified: 9 app tables. Existing inventory preserved.`** Add your actual vendors and exchange rate in Settings after the first deployment. Missing `DATABASE_URL` fails Vercel builds even if `DEMO_MODE=true`. Use a separate Neon branch/database for Preview, since preview builds migrate the database configured for that environment.
+The successful build log contains **`Database schema verified: 9 app tables. Existing inventory preserved.`** Add your actual vendors in Settings and set the exchange rate when creating each Purchase Order. Missing `DATABASE_URL` fails Vercel builds even if `DEMO_MODE=true`. Use a separate Neon branch/database for Preview, since preview builds migrate the database configured for that environment.
 
 Ordinary local `npm run build` remains offline. For local database creation, copy the server variables into `.env.local`, then explicitly run:
 
@@ -91,7 +91,7 @@ npm run db:migrate
 
 The migration runner reads `.env.local` for manual local runs. The existing product SKU backfill remains a separate explicit command for older imported products. Build migrations do not invent vendors, exchange rates, stock or SKU backfill data.
 
-Manual SQL setup is still available: run the complete `database/setup.sql` as owner in the Neon SQL Editor on the same branch/database as Vercel. It creates and verifies the same schema. A successful setup ends with `schema_status = schema verified` and `app_tables = 6`. The report also shows whether an exchange rate and active vendors are configured, plus any older products that need barcode backfill. Set your actual exchange rate and vendors in the app Settings. To check an existing schema without modifying it, run `database/verify.sql`.
+Manual SQL setup is still available: run the complete `database/setup.sql` as owner in the Neon SQL Editor on the same branch/database as Vercel. It creates and verifies the same schema. A successful setup ends with `schema_status = schema verified` and `app_tables = 6`. The report also shows whether an exchange rate and active vendors are configured, plus any older products that need barcode backfill. Set vendors in Settings and exchange rates on Purchase Orders. To check an existing schema without modifying it, run `database/verify.sql`.
 
 The migration creates `vendors`, `product_types`, `settings`, `products`, `login_limits` and `sku_reservations`. It installs pricing, reserved-identity and login-limit triggers/functions; unique indexes protect SKUs and photo ownership. New-product saving atomically redeems a reservation and inserts the product in one PostgreSQL statement. Failed saves roll back the claim. Retrying the same reservation and identical data returns the existing product.
 
@@ -196,7 +196,7 @@ A wrong username/password still returns 401; excessive attempts still return 429
 3. Add all Neon, PeaSoup, username, password hash, session-secret and customer-encryption-key variables from `.env.example` to Vercel's Production environment. Add them to Preview only if previews should use those services. Prefer separate data/services for previews.
 4. Set `DEMO_MODE=false` (or omit it). Do not manually set `NODE_ENV` or `VERCEL`.
 5. Commit the updated source, including `vercel.json` and `scripts/migrate.mjs`, and deploy. Watch for `Database schema verified: 9 app tables` in the build logs. Configure PeaSoup CORS for the deployment hostname. Redeploy after environment-variable changes.
-6. Sign in, add your actual vendors, save your exchange rate, and create a product with a photo. Refresh and verify that the entry and photo persist.
+6. Sign in, add your actual vendors, create a Purchase Order with its exchange rate, and add a product with a camera photo. Refresh and verify that the entry and photo persist.
 
 Alternatively, from the configured project directory, use the Vercel CLI:
 
@@ -232,7 +232,7 @@ Example: ₹1,000 × 10 pieces, 10% discount, 5% shipping, and ₹100 per £1 pr
 
 ## SKU and barcode rules
 
-SKUs use the **rounded landed GBP cost per piece**, including discount and shipping, rather than retail price. They use the initial saved exchange rate.
+SKUs use the **rounded landed GBP cost per piece**, including discount and shipping, rather than retail price. Linked products use their Purchase Order’s current exchange rate. Unassigned legacy stock retains its saved rate.
 
 | Digit | Code | Digit | Code |
 | ----- | ---- | ----- | ---- |
@@ -250,7 +250,7 @@ The decimal separator is **Z**, and pence always have two digits. Format: `CODE-
 
 A cryptographically random starting suffix in 000–999 is chosen, with collision retries and a database unique constraint. The full SKU is encoded in **Code 128**, which supports the letters and hyphens. When valid vendor/pricing details are entered, the server reserves the SKU and saves the SVG barcode **before the product is saved**. Pricing changes before saving may require a new reservation. Product saving accepts only the matching reservation token; client-supplied SKU or calculated price values are not trusted.
 
-Saving a changed per-piece cost or vendor regenerates the SKU and barcode using the product’s saved exchange rate. Saving an existing mismatched code also repairs it. Old SKUs remain linked as lookup aliases, while current labels and Excel exports use the latest SKU and price. Detail-only edits keep the current SKU. They are not reused after deletion. Reservations are retained, including abandoned entries. The requested three-digit suffix allows **1,000 identifiers per vendor prefix and encoded price**, with codes unique across current vendors. Historical codes may share that namespace after code edits; reserved full SKUs are never reused. If all are consumed, saving that combination is blocked with a clear message; expanding the suffix requires changing the format and schema. This is a format limit, independent of database storage capacity.
+Saving a changed per-piece cost or vendor regenerates the SKU and barcode using the Purchase Order’s current exchange rate (or the saved rate for unassigned legacy stock). Saving an existing mismatched code also repairs it. Old SKUs remain linked as lookup aliases, while current labels and Excel exports use the latest SKU and price. Detail-only edits keep the current SKU. They are not reused after deletion. Reservations are retained, including abandoned entries. The requested three-digit suffix allows **1,000 identifiers per vendor prefix and encoded price**, with codes unique across current vendors. Historical codes may share that namespace after code edits; reserved full SKUs are never reused. If all are consumed, saving that combination is blocked with a clear message; expanding the suffix requires changing the format and schema. This is a format limit, independent of database storage capacity.
 
 ### Scan and print
 
@@ -318,9 +318,13 @@ The **Complete printable label** column embeds the same rendered label image use
 
 ## Purchase orders
 
-Use **Purchase Orders** to select an active supplier from Vendors, choose the order date and set its discount. Each supplier has its own five-digit sequence (`Supplier Name-00001`, `Supplier Name-00002`), retained across months. The generated ID links to the order’s product register and **Add product** action. Products inherit the supplier, date and discount, which are enforced on the server and by a database trigger. Linked products also appear in Inventory and Excel exports with their Purchase Order reference.
+Use **Purchase Orders** to select an active supplier from Vendors, choose the order date and set its discount and exchange rate (INR per £1). Each supplier has its own five-digit sequence (`Supplier Name-00001`, `Supplier Name-00002`), retained across months. The generated ID links to the order’s product register and **Add product** action. Products inherit the supplier, date, discount and exchange rate, which are enforced on the server and by a database trigger. Linked products also appear in Inventory and Excel exports with their Purchase Order reference.
 
-The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. Order terms are set at creation; this version does not provide order editing or deletion.
+The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. The list shows each order’s product-record count, supplier and inclusive date filters, and pagination with 20 orders per page. Sidebar navigation is Purchase Orders, Inventory, then Settings.
+
+Edit the exchange rate on an order’s detail page. Saving applies the new rate to all linked products in one transaction, recalculating GBP costs and retail prices and regenerating affected SKUs/barcodes. Historical SKUs remain lookup aliases. Reprint labels and download fresh spreadsheets after a rate change. Concurrent edits are rejected for a refresh instead of partially updating products. Exchange-rate controls have been removed from Settings.
+
+Existing orders inherit their products’ rate only when all linked products agree. Empty orders and orders with mixed historic rates require an explicit rate before adding products. Migration does not silently reprice historic stock. Supplier, date and discount remain fixed after creation; order deletion is not provided.
 
 Use **Download barcode labels** in the Product register to download only the filtered labels as a PDF, with one 38 × 15 mm page per product record across all pages. Select 38 × 15 mm stock and print all pages at Actual size / 100%. The full Excel download remains available.
 
