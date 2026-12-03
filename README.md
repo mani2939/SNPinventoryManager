@@ -14,7 +14,7 @@ A Vercel-ready jewellery inventory app using Next.js 16.3.8, React 19.3, TypeScr
 - Automatic purchase totals, shipping amount, final landed total, batch GBP total, GBP cost per piece and 3× retail price per piece.
 - Inventory table with barcode, vendor and inclusive date filters, all pricing fields, photos, descriptions and 25-row pagination.
 - Settings to add/edit/archive/restore vendors with unique anonymous barcode codes, manage product types, and set INR per £1. Archived entries preserve product history.
-- Saved exchange-rate snapshots: later rate changes only affect new entries; edits preserve each product's original rate.
+- Purchase Order exchange rates: updating a rate recalculates all linked products; unassigned legacy stock retains its saved rate.
 - Desktop and mobile layouts, keyboard-accessible forms and delete confirmation.
 
 ## Invoicing
@@ -322,7 +322,7 @@ Use **Purchase Orders** to select an active supplier from Vendors, choose the or
 
 The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. The list shows each order’s product-record count, supplier and inclusive date filters, and pagination with 20 orders per page. Sidebar navigation is Purchase Orders, Inventory, then Settings.
 
-Edit the exchange rate on an order’s detail page. Saving applies the new rate to all linked products in one transaction, recalculating GBP costs and retail prices and regenerating affected SKUs/barcodes. Historical SKUs remain lookup aliases. Reprint labels and download fresh spreadsheets after a rate change. Concurrent edits are rejected for a refresh instead of partially updating products. Exchange-rate controls have been removed from Settings.
+Edit the exchange rate directly in its cell on the Purchase Orders list using the pencil button. Save with the tick or Enter, or cancel with the cross or Escape. Saving applies the new rate to all linked products in one transaction, recalculating GBP costs and retail prices and regenerating affected SKUs/barcodes. Historical SKUs remain lookup aliases. Reprint labels and download fresh spreadsheets after a rate change. Concurrent edits are rejected for a refresh instead of partially updating products. Exchange-rate controls have been removed from Settings.
 
 Existing orders inherit their products’ rate only when all linked products agree. Empty orders and orders with mixed historic rates require an explicit rate before adding products. Migration does not silently reprice historic stock. Supplier, date and discount remain fixed after creation; order deletion is not provided.
 
