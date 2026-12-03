@@ -513,22 +513,28 @@ export function ProductForm({ initial }: { initial?: Product }) {
                 max: 100000,
                 step: "1",
               })}
-              {numericField("discount_percent", "Discount (%)", {
-                min: 0,
-                max: 100,
-                step: "0.01",
-                prefix: "%",
-              })}
-              {numericField("shipping_percent", "Shipping (%)", {
-                min: 0,
-                max: 1000,
-                step: "0.01",
-                prefix: "%",
-              })}
+              {initial ? (
+                <>
+                  {numericField("discount_percent", "Discount (%)", {
+                    min: 0,
+                    max: 100,
+                    step: "0.01",
+                    prefix: "%",
+                  })}
+                  {numericField("shipping_percent", "Shipping (%)", {
+                    min: 0,
+                    max: 1000,
+                    step: "0.01",
+                    prefix: "%",
+                  })}
+                </>
+              ) : null}
             </div>
-            <p className="field-hint">
-              Shipping is calculated on the total after discount.
-            </p>
+            {initial ? (
+              <p className="field-hint">
+                Shipping is calculated on the total after discount.
+              </p>
+            ) : null}
           </section>
           <section className="card sku-card">
             {needsSkuRefresh ? <p className="notice">Save this product to update its SKU and QR code to the current cost. Print fresh labels after saving.</p> : null}
