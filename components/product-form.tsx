@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ImagePlus,
+  Camera,
   Save,
   IndianRupee,
   Check,
@@ -16,6 +16,7 @@ import { api, money, today } from "@/lib/client";
 import { encodePrice } from "@/lib/sku";
 import { calculatePricing } from "@/lib/pricing";
 import { ProductLabel } from "./product-label";
+import {ProductCamera} from "./product-camera";
 import { LabelPrintDialog } from "./label-print-dialog";
 import { reservationSchema } from "@/lib/validation";
 import type { PurchaseOrder, SkuReservation, Product, ProductType, Vendor, Settings } from "@/lib/types";
@@ -112,7 +113,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
   const [skuError, setSkuError] = useState("");
   const [skuRetry, setSkuRetry] = useState(0);
   const [printOpen, setPrintOpen] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen,setCameraOpen]=useState(false);
   const blobUrl = useRef("");
   useEffect(() => {
     let live = true;
@@ -380,11 +381,12 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
                 <button
                   type="button"
                   className={"photo-upload " + (preview ? "has-photo" : "")}
-                  onClick={() => fileRef.current?.click()}
+                  onClick={() => setCameraOpen(true)}
                   disabled={photoBusy || busy}
-                  aria-label="Upload product photo"
+                  aria-label={preview ? "Retake product photo" : "Take product photo"}
                 >
                   {preview ? (
+                    <>
                     <Image
                       src={preview}
                       alt="Product photo preview"
@@ -392,26 +394,18 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
                       unoptimized
                       sizes="240px"
                     />
+                    <span className="camera-retake">Retake photo</span>
+                    </>
                   ) : (
                     <>
-                      <ImagePlus size={34} />
+                      <Camera size={34} />
                       <strong>
-                        {photoBusy ? "Preparing photo…" : "Add a product photo"}
+                        {photoBusy ? "Preparing photo…" : "Take a product photo"}
                       </strong>
-                      <span>JPG, PNG or WebP · up to 15 MB</span>
+                      <span>Open camera and capture your product</span>
                     </>
                   )}
                 </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  hidden
-                  onChange={(e) => {
-                    void selectPhoto(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
                 {preview ? (
                   <button
                     type="button"
@@ -699,6 +693,7 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
           </p>
         </aside>
       </form>
+      {cameraOpen ? <ProductCamera onClose={()=>setCameraOpen(false)} onCapture={file=>{setCameraOpen(false);void selectPhoto(file);}}/> : null}
       {printOpen ? (
         <LabelPrintDialog
           product={labelProduct}
