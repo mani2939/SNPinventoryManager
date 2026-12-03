@@ -652,6 +652,10 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
               <dd>{money(totals.final_total_inr, "INR")}</dd>
             </div>
             <div>
+              <dt>Per Piece INR before discount</dt>
+              <dd>{safe && Number(form.quantity) > 0 ? money(numbers.price_inr, "INR") : "—"}</dd>
+            </div>
+            <div>
               <dt>Per Piece INR value</dt>
               <dd>{safe && Number(form.quantity) > 0 ? money(totals.final_total_inr / numbers.quantity, "INR") : "—"}</dd>
             </div>
