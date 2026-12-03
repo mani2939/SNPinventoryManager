@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { InventoryTotals, Product } from "./types";
 
 export type ProductFilters = {
+  purchase_order?:string;
   vendor?: string;
   from?: string;
   to?: string;
@@ -13,6 +14,7 @@ export function productFilter(f: ProductFilters) {
   const params: string[] = [], where: string[] = [];
   for (const [field, operator, value] of [
     ["vendor_id", "=", f.vendor],
+    ["purchase_order_id", "=", f.purchase_order],
     ["entry_date", ">=", f.from],
     ["entry_date", "<=", f.to],
     ["sku", "=", f.sku],

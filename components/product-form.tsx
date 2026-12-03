@@ -18,7 +18,7 @@ import { calculatePricing } from "@/lib/pricing";
 import { ProductLabel } from "./product-label";
 import { LabelPrintDialog } from "./label-print-dialog";
 import { reservationSchema } from "@/lib/validation";
-import type { SkuReservation, Product, ProductType, Vendor, Settings } from "@/lib/types";
+import type { PurchaseOrder, SkuReservation, Product, ProductType, Vendor, Settings } from "@/lib/types";
 type Form = {
   item_name: string;
   description: string;
@@ -76,7 +76,7 @@ async function resizePhoto(file: File): Promise<Blob> {
     );
   return result;
 }
-export function ProductForm({ initial }: { initial?: Product }) {
+export function ProductForm({ initial, purchaseOrder }: { initial?: Product; purchaseOrder?:PurchaseOrder }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(() =>
     initial
@@ -91,7 +91,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
           discount_percent: String(initial.discount_percent),
           shipping_percent: String(initial.shipping_percent),
         }
-      : blank(),
+      : purchaseOrder ? {...blank(),vendor_id:purchaseOrder.vendor_id,entry_date:purchaseOrder.order_date,discount_percent:String(purchaseOrder.discount_percent)} : blank(),
   );
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
@@ -168,6 +168,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
         },
   );
   const reservationInput = {
+    purchase_order_id:purchaseOrder?.id,
     vendor_id: form.vendor_id,
     price_inr: Number(form.price_inr),
     quantity: Number(form.quantity),
@@ -294,6 +295,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
         setPhoto(null);
       }
       const body = {
+        purchase_order_id:purchaseOrder?.id || initial?.purchase_order_id,
         ...form,
         product_type_id: form.product_type_id || null,
         ...numbers,
@@ -305,7 +307,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
         method: initial ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
-      router.push("/inventory?saved=1");
+      router.push(purchaseOrder ? `/purchase-orders/${purchaseOrder.id}` : "/inventory?saved=1");
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -346,6 +348,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
           View inventory
         </Link>
       </div>
+      {purchaseOrder ? <div className="notice">Purchase order <Link href={`/purchase-orders/${purchaseOrder.id}`}>{purchaseOrder.code}</Link> · {purchaseOrder.supplier_name} · Order discount {purchaseOrder.discount_percent}%</div> : null}
       {error ? (
         <p className="error" role="alert">
           {error}
@@ -453,7 +456,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
                       value={form.vendor_id}
                       onChange={(e) => update("vendor_id", e.target.value)}
                       required
-                      disabled={loading}
+                      disabled={loading || !!purchaseOrder}
                     >
                       <option value="">
                         {loading ? "Loading vendors…" : "Select a vendor"}
@@ -472,6 +475,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
                     Date
                     <input
                       type="date"
+                      disabled={!!purchaseOrder}
                       value={form.entry_date}
                       required
                       onChange={(e) => update("entry_date", e.target.value)}
@@ -513,7 +517,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
                 max: 100000,
                 step: "1",
               })}
-              {initial ? (
+              {initial && !purchaseOrder ? (
                 <>
                   {numericField("discount_percent", "Discount (%)", {
                     min: 0,
@@ -530,7 +534,7 @@ export function ProductForm({ initial }: { initial?: Product }) {
                 </>
               ) : null}
             </div>
-            {initial ? (
+            {initial && !purchaseOrder ? (
               <p className="field-hint">
                 Shipping is calculated on the total after discount.
               </p>

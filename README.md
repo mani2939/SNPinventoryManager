@@ -315,3 +315,9 @@ Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU 
 Use **Download Excel** at the top right of the Product register. The workbook includes every matching product across all pages, using the current vendor, purchase-date and SKU filters. Products contains stored product details and pricing, SKU, embedded QR and Code 128 images, monthly order number and month–retail–order code. Filters records the selection and export time. Purchase dates and amounts remain sortable Excel values. Product photos are referenced by their storage key.
 
 The **Complete printable label** column embeds the same rendered label image used by the app: company heading, QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per product row and a page break after each label. Select 70 × 40 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. This prints one label for each product record, not one per unit of stock.
+
+## Purchase orders
+
+Use **Purchase Orders** to select an active supplier from Vendors, choose the order date and set its discount. Each supplier has its own five-digit sequence (`Supplier Name-00001`, `Supplier Name-00002`), retained across months. The generated ID links to the order’s product register and **Add product** action. Products inherit the supplier, date and discount, which are enforced on the server and by a database trigger. Linked products also appear in Inventory and Excel exports with their Purchase Order reference.
+
+The standalone Add Product navigation has been replaced by Purchase Orders. Existing stock remains unassigned and editable. Explicit Purchase Orders receive distinct monthly label numbers, including when two orders share the same supplier/date; supplier-specific purchase order numbers do not reset monthly. Order terms are set at creation; this version does not provide order editing or deletion.
