@@ -42,7 +42,7 @@ async function readDemo(): Promise<Demo> {
     });
     return { ...data, vendors, orderMonthNumbers:data.orderMonthNumbers||(data.purchaseOrders||[]).map((po:PurchaseOrder)=>({purchase_order_id:po.id,order_month:po.order_month,order_number:po.monthly_order_number})), purchaseOrders:(data.purchaseOrders||[]).map((po:PurchaseOrder)=>{
       const rates=[...new Set(data.products.filter((p:Product)=>p.purchase_order_id===po.id).map((p:Product)=>Number(p.exchange_rate)))];
-      return {...po,notes:po.notes??"",shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
+      return {...po,deleted_at:po.deleted_at??null,notes:po.notes??"",shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
     }), productTypes: data.productTypes || [],
       products: data.products.map((p: Product) => ({...p, product_type_id:p.product_type_id || null})),
       reservations: data.reservations || [] };
@@ -304,6 +304,7 @@ export async function reserveSku(input: z.infer<typeof reservationSchema>, saved
   const start = randomInt(1000);
   if (demoMode())
     return mutateDemo((d) => {
+      if(input.purchase_order_id && !d.purchaseOrders?.some(po=>po.id===input.purchase_order_id&&!po.deleted_at))throw new HttpError("Purchase order was deleted. Refresh and retry.",409);
       const currentVendor = d.vendors.find(v => v.id === vendor.id);
       if (!currentVendor?.active || currentVendor.pseudo_code !== vendor.pseudo_code)
         throw new HttpError("Vendor settings changed. Try generating the barcode again.",409);
@@ -414,6 +415,7 @@ export async function saveProduct(
       const reservation = reserved
         ? d.reservations.find((r) => r.token === reserved.token)
         : null;
+      if(input.purchase_order_id && !d.purchaseOrders?.some(po=>po.id===input.purchase_order_id&&!po.deleted_at))throw new HttpError("Purchase order was deleted. Refresh and retry.",409);
       const currentVendor = d.vendors.find(v => v.id === input.vendor_id);
       if (!currentVendor || (!currentVendor.active && old?.vendor_id !== input.vendor_id))
         throw new HttpError("Select an active vendor.");
@@ -565,7 +567,7 @@ export async function deleteProduct(id: string, version: string) {
 function orderRow(row:Record<string,unknown>):PurchaseOrder{return {...row,notes:String(row.notes??""),shipping_percent:Number(row.shipping_percent),exchange_rate:row.exchange_rate===null?null:Number(row.exchange_rate),discount_percent:Number(row.discount_percent),sequence_number:Number(row.sequence_number),monthly_order_number:Number(row.monthly_order_number)} as PurchaseOrder;}
 export async function listPurchaseOrders(filters:PurchaseOrderFilters={page:1}){
  if(demoMode()){
-  const d=await readDemo();const rows=(d.purchaseOrders||[]).filter(o=>(!filters.vendor||o.vendor_id===filters.vendor)&&(!filters.from||o.order_date>=filters.from)&&(!filters.to||o.order_date<=filters.to)).sort((a,b)=>b.order_date.localeCompare(a.order_date)||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
+  const d=await readDemo();const rows=(d.purchaseOrders||[]).filter(o=>!o.deleted_at&&(!filters.vendor||o.vendor_id===filters.vendor)&&(!filters.from||o.order_date>=filters.from)&&(!filters.to||o.order_date<=filters.to)).sort((a,b)=>b.order_date.localeCompare(a.order_date)||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
   return {orders:rows.slice((filters.page-1)*PURCHASE_ORDER_PAGE_SIZE,filters.page*PURCHASE_ORDER_PAGE_SIZE).map(po=>({...po,product_count:d.products.filter(p=>p.purchase_order_id===po.id).length})),count:rows.length,page:filters.page,pageSize:PURCHASE_ORDER_PAGE_SIZE};
  }
  const {clause,params}=purchaseOrderWhere(filters);
@@ -573,8 +575,8 @@ export async function listPurchaseOrders(filters:PurchaseOrderFilters={page:1}){
  return {orders:rows.map(r=>({...orderRow(r),product_count:Number(r.product_count)})),count:Number(total[0].count),page:filters.page,pageSize:PURCHASE_ORDER_PAGE_SIZE};
 }
 export async function getPurchaseOrder(id:string):Promise<PurchaseOrder|null>{
- if(demoMode())return (await readDemo()).purchaseOrders?.find(o=>o.id===id)||null;
- const rows=await query<Record<string,unknown>>("select * from purchase_orders where id=$1",[id]);return rows[0]?orderRow(rows[0]):null;
+ if(demoMode())return (await readDemo()).purchaseOrders?.find(o=>o.id===id&&!o.deleted_at)||null;
+ const rows=await query<Record<string,unknown>>("select * from purchase_orders where id=$1 and deleted_at is null",[id]);return rows[0]?orderRow(rows[0]):null;
 }
 export async function createPurchaseOrder(input:{vendor_id:string;order_date:string;discount_percent:number;exchange_rate:number;shipping_percent?:number;notes?:string}){
  if(demoMode())return mutateDemo(d=>{
@@ -600,7 +602,7 @@ export async function setPurchaseOrderTerms(id:string,changes:{exchange_rate?:nu
   const reservations=demoMode()?(await readDemo()).reservations:await query<{sku:string;product_id:string|null}>("select sku,product_id from sku_reservations where vendor_id=$1",[po.vendor_id]);
   let plan;try{plan=orderRatePlan(products,vendor.pseudo_code,rate,reservations,shipping);}catch(e){throw new HttpError((e as Error).message,409);}
   if(demoMode())return mutateDemo(d=>{
-   const current=d.purchaseOrders?.find(o=>o.id===id);
+   const current=d.purchaseOrders?.find(o=>o.id===id&&!o.deleted_at);
    const currentProducts=d.products.filter(p=>p.purchase_order_id===id);
    if(!current || current.updated_at!==version || currentProducts.length!==plan.length || plan.some(item=>!currentProducts.some(p=>p.id===item.id && p.updated_at===item.updated_at)))throw new HttpError("Order products changed. Refresh and retry.",409);
    if(plan.some(item=>d.reservations.some(r=>r.sku===item.sku && r.product_id!==item.id && !currentProducts.some(p=>p.id===item.id && p.sku===item.sku))))throw new HttpError("SKU conflict. Retry the rate change.",409);
@@ -627,7 +629,7 @@ export async function setPurchaseOrderTerms(id:string,changes:{exchange_rate?:nu
 
 export async function setPurchaseOrderNotes(id:string,notes:string,version:string){
  if(demoMode())return mutateDemo(d=>{
-  const po=d.purchaseOrders?.find(o=>o.id===id);
+  const po=d.purchaseOrders?.find(o=>o.id===id&&!o.deleted_at);
   if(!po)throw new HttpError("Purchase order not found.",404);
   if(po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
   po.notes=notes;po.updated_at=new Date().toISOString();return po;
@@ -639,7 +641,7 @@ export async function setPurchaseOrderNotes(id:string,notes:string,version:strin
 
 export async function setPurchaseOrderDate(id:string,date:string,version:string){
  if(demoMode())return mutateDemo(d=>{
-  const po=d.purchaseOrders?.find(o=>o.id===id);
+  const po=d.purchaseOrders?.find(o=>o.id===id&&!o.deleted_at);
   if(!po)throw new HttpError("Purchase order not found.",404);
   if(po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
   d.orderMonthNumbers ||= [];
@@ -657,4 +659,19 @@ export async function setPurchaseOrderDate(id:string,date:string,version:string)
   const rows=await query<Record<string,unknown>>("select po.*,(select count(*) from products where purchase_order_id=$1) as products_updated from set_purchase_order_date($1,$2,$3) po",[id,date,version]);
   return {...orderRow(rows[0]),products_updated:Number(rows[0].products_updated)};
  }catch(e){if((e as {code?:string}).code==='40001')throw new HttpError("This purchase order changed. Refresh and retry.",409);throw e;}
+}
+
+export async function deletePurchaseOrder(id:string,version:string,expectedCount:number){
+ if(demoMode())return mutateDemo(d=>{
+  const po=d.purchaseOrders?.find(o=>o.id===id&&!o.deleted_at);
+  if(!po || po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
+  const products=d.products.filter(p=>p.purchase_order_id===id);
+  if(products.length!==expectedCount)throw new HttpError("Order products changed. Refresh and confirm again.",409);
+  const ids=new Set(products.map(p=>p.id));d.products=d.products.filter(p=>!ids.has(p.id));
+  for(const r of d.reservations)if(r.product_id&&ids.has(r.product_id))delete r.product_id;
+  po.deleted_at=new Date().toISOString();po.updated_at=po.deleted_at;
+  return {ok:true,products_deleted:products.length};
+ });
+ try{const rows=await query<{products_deleted:number}>("select delete_purchase_order($1,$2,$3) as products_deleted",[id,version,expectedCount]);return {ok:true,products_deleted:Number(rows[0].products_deleted)};}
+ catch(e){if((e as {code?:string}).code==='40001')throw new HttpError("The purchase order or its products changed. Refresh and confirm again.",409);throw e;}
 }
