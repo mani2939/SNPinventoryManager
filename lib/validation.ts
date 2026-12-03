@@ -23,6 +23,7 @@ const date = z
   );
 export const purchaseOrderRateSchema=z.object({exchange_rate:decimal(0.0001,100000,4),updated_at:z.string().min(1).max(100).refine(v=>!Number.isNaN(Date.parse(v)),"Invalid version")});
 export const purchaseOrderTermsSchema=purchaseOrderRateSchema.partial({exchange_rate:true}).extend({shipping_percent:decimal(0,1000).optional()}).refine(v=>v.exchange_rate!==undefined||v.shipping_percent!==undefined,"Provide an exchange rate or shipping percentage");
+export const purchaseOrderDateSchema=z.object({order_date:date,updated_at:purchaseOrderRateSchema.shape.updated_at});
 export const purchaseOrderNotesSchema=z.object({notes:z.string().max(5000),updated_at:purchaseOrderRateSchema.shape.updated_at});
 export const purchaseOrderSchema=z.object({notes:z.string().max(5000).default(""),shipping_percent:decimal(0,1000).default(0),exchange_rate:decimal(0.0001,100000,4),vendor_id:z.string().uuid(),order_date:date,discount_percent:decimal(0,100)});
 export const productSchema = z.object({

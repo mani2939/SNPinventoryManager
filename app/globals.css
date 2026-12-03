@@ -1869,3 +1869,7 @@ tbody tr:hover {
 .po-notes-cell small {display:block;margin-top:5px;white-space:normal;}
 .po-order-notes {padding:20px 24px;margin-bottom:24px;}
 .po-order-notes p {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;}
+
+.po-date-cell {min-width:180px;max-width:280px;}
+.po-date-cell input {width:145px;}
+.po-date-cell small {display:block;white-space:normal;margin-top:5px;}

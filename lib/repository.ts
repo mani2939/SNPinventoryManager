@@ -23,6 +23,7 @@ type Demo = {
   settings: Settings;
   products: Product[];
   reservations: SkuReservation[];
+  orderMonthNumbers?:{purchase_order_id:string;order_month:string;order_number:number}[];
   vendorOrders?: {vendor_id:string; purchase_date:string; order_number:number}[];
 };
 const demoFile = path.join(process.cwd(), ".demo-data", "data.json");
@@ -39,7 +40,7 @@ async function readDemo(): Promise<Demo> {
       }
       throw new Error("All vendor codes are used.");
     });
-    return { ...data, vendors, purchaseOrders:(data.purchaseOrders||[]).map((po:PurchaseOrder)=>{
+    return { ...data, vendors, orderMonthNumbers:data.orderMonthNumbers||(data.purchaseOrders||[]).map((po:PurchaseOrder)=>({purchase_order_id:po.id,order_month:po.order_month,order_number:po.monthly_order_number})), purchaseOrders:(data.purchaseOrders||[]).map((po:PurchaseOrder)=>{
       const rates=[...new Set(data.products.filter((p:Product)=>p.purchase_order_id===po.id).map((p:Product)=>Number(p.exchange_rate)))];
       return {...po,notes:po.notes??"",shipping_percent:po.shipping_percent??0,exchange_rate:po.exchange_rate??(rates.length===1?rates[0]:null),updated_at:po.updated_at||po.created_at};
     }), productTypes: data.productTypes || [],
@@ -367,6 +368,7 @@ export async function saveProduct(
   const purchaseOrderId=old?.purchase_order_id||input.purchase_order_id;
   if(old && input.purchase_order_id && old.purchase_order_id!==input.purchase_order_id)throw new HttpError("Purchase order membership cannot be changed.",409);
   if(purchaseOrderId){const po=await getPurchaseOrder(purchaseOrderId);if(!po)throw new HttpError("Purchase order not found.",404);if(!po.exchange_rate)throw new HttpError("Set the exchange rate on this purchase order first.");purchaseOrderRate=po.exchange_rate;input={...input,purchase_order_id:po.id,vendor_id:po.vendor_id,entry_date:po.order_date,discount_percent:po.discount_percent,shipping_percent:po.shipping_percent};}
+  if(old && !purchaseOrderId)input={...input,entry_date:old.entry_date};
   if (id && !old) throw new HttpError("Product not found.", 404);
   if (old && !old.sku)
     throw new HttpError(
@@ -581,8 +583,8 @@ export async function createPurchaseOrder(input:{vendor_id:string;order_date:str
   let n=1+Math.max(0,...d.purchaseOrders.filter(o=>o.vendor_id===v.id).map(o=>o.sequence_number));
   while(d.purchaseOrders.some(o=>o.code===`${v.name}-${String(n).padStart(5,"0")}`))n++;
   if(n>99999)throw new HttpError("Supplier order sequence is exhausted.");
-  const monthly=1+Math.max(0,...d.purchaseOrders.filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number));
-  const po:PurchaseOrder={notes:input.notes??"",shipping_percent:input.shipping_percent??0,exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);return po;
+  const monthly=1+Math.max(0,...d.purchaseOrders.filter(o=>o.order_date.startsWith(month)).map(o=>o.monthly_order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(month)).map(o=>o.order_number),...(d.orderMonthNumbers||[]).filter(o=>o.order_month.startsWith(month)).map(o=>o.order_number));
+  const po:PurchaseOrder={notes:input.notes??"",shipping_percent:input.shipping_percent??0,exchange_rate:input.exchange_rate,updated_at:new Date().toISOString(),id:randomUUID(),vendor_id:v.id,supplier_name:v.name,sequence_number:n,code:`${v.name}-${String(n).padStart(5,"0")}`,order_date:input.order_date,discount_percent:input.discount_percent,order_month:month+"-01",monthly_order_number:monthly,created_at:new Date().toISOString()};d.purchaseOrders.push(po);d.orderMonthNumbers ||= [];d.orderMonthNumbers.push({purchase_order_id:po.id,order_month:po.order_month,order_number:monthly});return po;
  });
  try{return orderRow((await query<Record<string,unknown>>("select * from create_purchase_order($1,$2,$3,$4,$5,$6)",[input.vendor_id,input.order_date,input.discount_percent,input.exchange_rate,input.shipping_percent??0,input.notes??""]))[0]);}catch(e){if((e as {code?:string}).code==='23514')throw new HttpError("Check the supplier, date and discount; supplier must be active.");throw e;}
 }
@@ -633,4 +635,26 @@ export async function setPurchaseOrderNotes(id:string,notes:string,version:strin
  const rows=await query<Record<string,unknown>>(updatePurchaseOrderNotesSql,[id,notes,version]);
  if(!rows.length)throw new HttpError("This purchase order changed. Refresh and retry.",409);
  return orderRow(rows[0]);
+}
+
+export async function setPurchaseOrderDate(id:string,date:string,version:string){
+ if(demoMode())return mutateDemo(d=>{
+  const po=d.purchaseOrders?.find(o=>o.id===id);
+  if(!po)throw new HttpError("Purchase order not found.",404);
+  if(po.updated_at!==version)throw new HttpError("This purchase order changed. Refresh and retry.",409);
+  d.orderMonthNumbers ||= [];
+  const month=date.slice(0,7)+"-01";
+  if(month!==po.order_month){
+   let number=d.orderMonthNumbers.find(o=>o.purchase_order_id===id && o.order_month===month)?.order_number;
+   if(!number){number=1+Math.max(0,...d.orderMonthNumbers.filter(o=>o.order_month===month).map(o=>o.order_number),...(d.vendorOrders||[]).filter(o=>o.purchase_date.startsWith(date.slice(0,7))).map(o=>o.order_number),...(d.purchaseOrders||[]).filter(o=>o.order_month===month).map(o=>o.monthly_order_number));d.orderMonthNumbers.push({purchase_order_id:id,order_month:month,order_number:number});}
+   po.order_month=month;po.monthly_order_number=number;
+  }
+  const now=new Date().toISOString();po.order_date=date;po.updated_at=now;let count=0;
+  for(const p of d.products)if(p.purchase_order_id===id){p.entry_date=date;p.order_number=po.monthly_order_number;p.updated_at=now;count++;}
+  return {...po,products_updated:count};
+ });
+ try{
+  const rows=await query<Record<string,unknown>>("select po.*,(select count(*) from products where purchase_order_id=$1) as products_updated from set_purchase_order_date($1,$2,$3) po",[id,date,version]);
+  return {...orderRow(rows[0]),products_updated:Number(rows[0].products_updated)};
+ }catch(e){if((e as {code?:string}).code==='40001')throw new HttpError("This purchase order changed. Refresh and retry.",409);throw e;}
 }

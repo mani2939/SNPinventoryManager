@@ -467,14 +467,14 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
                     </select>
                   </label>
                   <label>
-                    Date
+                    Purchase order date
                     <input
                       type="date"
-                      disabled={!!purchaseOrder}
-                      value={form.entry_date}
+                      readOnly
+                      value={purchaseOrder?.order_date || form.entry_date}
                       required
-                      onChange={(e) => update("entry_date", e.target.value)}
                     />
+                    <small className="field-hint">{purchaseOrder ? "Set on the purchase order and shared by all its products." : "Saved purchase date (read-only)."}</small>
                   </label>
                 </div>
                 <label>
