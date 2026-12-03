@@ -1,3 +1,4 @@
+import {creationEpochSeconds} from "./product-creation";
 import {labelQuantity} from "./label-quantity";
 import ExcelJS from "exceljs";
 import {printableLabelPng} from "./printable-label";
@@ -12,7 +13,7 @@ const columns:[string,string,number][]=[
  ["quantity","Quantity",12],["price_inr","Purchase price INR",22],["discount_percent","Discount %",15],["shipping_percent","Shipping %",15],
  ["exchange_rate","INR per GBP",18],["total_before_discount","Before discount INR",22],["discount_amount","Discount amount INR",22],["total_after_discount","After discount INR",22],
  ["shipping_amount","Shipping INR",20],["final_total_inr","Final total INR",22],["batch_gbp","Batch cost GBP",20],["unit_gbp","Unit cost GBP",20],["retail_gbp","Retail per piece GBP",22],
- ["retail_value","Retail value GBP",22],["photo_key","Photo storage key",42],["created_at","Created at",28],["updated_at","Updated at",28]
+ ["retail_value","Retail value GBP",22],["photo_key","Photo storage key",42],["creation_epoch","Creation time (epoch seconds)",28],["created_at","Created at",28],["updated_at","Updated at",28]
 ];
 export async function inventoryWorkbook(products:Product[],filters:ProductFilters) {
  if(products.filter(p=>p.sku).reduce((sum,p)=>sum+labelQuantity(p.quantity),0)>1048576)throw new Error("The labels exceed Excel's row limit. Narrow the filters.");
@@ -23,13 +24,14 @@ export async function inventoryWorkbook(products:Product[],filters:ProductFilter
  sheet.getRow(1).height=32;
  sheet.getRow(1).eachCell(cell=>{cell.font={bold:true,color:{argb:"FFFFFFFF"}};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF26334B"}};cell.alignment={vertical:"middle",wrapText:true};});
  for(const p of products){
-  const row=sheet.addRow({...p,description:p.description?.slice(0,32767),vendor:p.vendors?.name||"",type:p.product_types?.name||"",entry_date:new Date(p.entry_date+"T12:00:00Z"),order_code:labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",discount_amount:p.total_before_discount-p.total_after_discount,retail_value:p.retail_gbp*p.quantity});
+  const row=sheet.addRow({...p,creation_epoch:creationEpochSeconds(p.created_at),description:p.description?.slice(0,32767),vendor:p.vendors?.name||"",type:p.product_types?.name||"",entry_date:new Date(p.entry_date+"T12:00:00Z"),order_code:labelOrderCode(p.entry_date,p.retail_gbp,p.order_number)||"",discount_amount:p.total_before_discount-p.total_after_discount,retail_value:p.retail_gbp*p.quantity});
   row.height=p.sku?100:32;
   row.eachCell(cell=>cell.alignment={vertical:"middle",wrapText:true});
   row.getCell("entry_date").numFmt="dd/mm/yyyy";
   for(const key of ["price_inr","total_before_discount","discount_amount","total_after_discount","shipping_amount","final_total_inr"])row.getCell(key).numFmt='"INR "#,##0.00';
   for(const key of ["batch_gbp","unit_gbp","retail_gbp","retail_value"])row.getCell(key).numFmt='"£"#,##0.00';
   row.getCell("exchange_rate").numFmt="0.0000";
+  row.getCell("creation_epoch").numFmt="0";
   for(const key of ["discount_percent","shipping_percent"])row.getCell(key).numFmt='0.00"%"';
   if(p.sku){
    for(const [key,bcid,w,h] of [["qr","qrcode",110,110],["barcode","code128",220,70]] as const){
@@ -66,5 +68,7 @@ export async function inventoryWorkbook(products:Product[],filters:ProductFilter
  const info=book.addWorksheet("Filters");
  info.columns=[{width:28},{width:55}];
  for(const pair of [["Shapes and Pieces","Filtered product register"],["Exported at",new Date().toISOString()],["Vendor ID",filters.vendor||"All vendors"],["From",filters.from||"Any date"],["To",filters.to||"Any date"],["SKU",filters.sku||"All SKUs"],["Matching products",products.length],["Scope","All matching products across every page"],["QR content","Existing SKU"],["Order code","Purchase month – rounded-up retail GBP – monthly vendor order number"],["Label printing","Print labels: one per piece of stock, one per page at 100%. Select 38 × 15 mm label stock in Excel/printer settings; print all pages. Complete printable label in Products is the same image shown in the app."]])info.addRow(pair);
+ info.addRow(["Purchase order ID",filters.purchase_order||"All purchase orders"]);
+ info.addRow(["Creation time sort",filters.creation==="asc"?"Oldest first":filters.creation==="desc"?"Newest first":"Default inventory order"]);
  return book;
 }
