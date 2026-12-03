@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { InventoryTotals, Product } from "./types";
 
 export type ProductFilters = {
+  creation?:"asc"|"desc";
   purchase_order?:string;
   vendor?: string;
   from?: string;
