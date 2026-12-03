@@ -651,6 +651,10 @@ export function ProductForm({ initial, purchaseOrder }: { initial?: Product; pur
               <dt>Final total · INR</dt>
               <dd>{money(totals.final_total_inr, "INR")}</dd>
             </div>
+            <div>
+              <dt>Per Piece INR value</dt>
+              <dd>{safe && Number(form.quantity) > 0 ? money(totals.final_total_inr / numbers.quantity, "INR") : "—"}</dd>
+            </div>
           </dl>
           <div className="exchange-note">
             {rate
