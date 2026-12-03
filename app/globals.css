@@ -1855,3 +1855,8 @@ tbody tr:hover {
 .po-rate-controls input {width:110px;min-width:0;padding:8px;}
 .po-rate-controls .icon-button {flex-shrink:0;}
 .po-rate-cell small {display:block;white-space:normal;line-height:1.4;margin-top:5px;}
+
+/* Centre the complete QR/text artwork in each physical label. */
+.printed-label .product-label {display:flex;align-items:center;justify-content:center;width:100%;}
+.printed-label .complete-product-label {display:block;object-position:center center;flex-shrink:0;}
+@media print {.printed-label {padding:0!important;align-items:center!important;justify-content:center!important;}.printed-label .product-label {margin:0!important;}}

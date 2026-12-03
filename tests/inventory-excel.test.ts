@@ -24,12 +24,12 @@ test('Excel includes all matching rows, typed amounts, SKU, QR/barcode images an
  assert.equal(sheet.getImages().length,90);
  assert.ok(headers.includes('Complete printable label'));
  const printSheet=loaded.getWorksheet('Print labels')!;
- assert.equal(printSheet.getImages().length,30);
+ assert.equal(printSheet.getImages().length,60);
  const fullLabel=sheet.getImages().find(image=>image.range.tl.col<1)!;
  assert.deepEqual(loaded.getImage(Number(fullLabel.imageId)).buffer,await printableLabelPng({...products[0],sku:products[0].sku!}));
- assert.equal(printSheet.rowCount,30);
+ assert.equal(printSheet.rowCount,60);
  assert.equal(printSheet.getRow(1).height,42.52);
- assert.equal(printSheet.pageSetup.printArea,'A1:A30');
+ assert.equal(printSheet.pageSetup.printArea,'A1:A60');
  assert.ok(sheet.autoFilter);
  assert.equal(sheet.views[0].state,'frozen');
  assert.equal(loaded.getWorksheet('Filters')!.getCell('B3').value,'selected-vendor');

@@ -11,13 +11,13 @@ export function LabelPrinter({
   product: ProductLabelData;
   onClose?: () => void;
 }) {
-  const [copies, setCopies] = useState("1");
+  const [copies, setCopies] = useState(String(product.quantity??1));
   const size = "38x15";
 
   const [error, setError] = useState("");
   const width=LABEL_WIDTH_MM,height=LABEL_HEIGHT_MM;
   const count = Number(copies);
-  const valid = Number.isInteger(count) && count >= 1 && count <= 1000;
+  const valid = Number.isInteger(count) && count >= 1 && count <= 100000;
   if (!product.sku || !product.barcode_svg)
     return (
       <div className="notice">
@@ -29,7 +29,7 @@ export function LabelPrinter({
     );
   function print() {
     if (!valid) {
-      setError("Choose between 1 and 1,000 labels.");
+      setError("Choose between 1 and 100,000 labels.");
       return;
     }
     setError("");
@@ -60,7 +60,7 @@ export function LabelPrinter({
             <input
               type="number"
               min="1"
-              max="1000"
+              max="100000"
               step="1"
               value={copies}
               onChange={(e) => setCopies(e.target.value)}
