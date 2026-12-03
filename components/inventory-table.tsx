@@ -29,7 +29,7 @@ const financialTotals = [
   ["retail_value_gbp", "Retail value", "GBP"],
 ] as const;
 export function InventoryTable() {
-  const [exporting,setExporting]=useState(false);
+  const [exporting,setExporting]=useState<"excel"|"labels"|null>(null);
   const [rows, setRows] = useState<Product[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [count, setCount] = useState(0);
@@ -93,18 +93,18 @@ export function InventoryTable() {
       });
     return () => controller.abort();
   }, [page, vendor, from, to, sku, refresh]);
-  async function downloadExcel() {
-    setExporting(true); setError("");
+  async function downloadExcel(labelsOnly=false) {
+    setExporting(labelsOnly ? "labels" : "excel"); setError("");
     try {
       const q=new URLSearchParams();
       if(vendor)q.set("vendor",vendor); if(from)q.set("from",from); if(to)q.set("to",to); if(sku)q.set("sku",sku);
-      const response=await fetch(`/api/products/export?${q}`,{cache:"no-store"});
+      const response=await fetch(`/api/products/${labelsOnly ? "labels" : "export"}?${q}`,{cache:"no-store"});
       if(!response.ok){const error=await response.json();throw new Error(error.error||"Unable to export products.");}
       const url=URL.createObjectURL(await response.blob());
-      const link=document.createElement("a"); link.href=url;link.download=`product-register-${new Date().toISOString().slice(0,10)}.xlsx`;document.body.appendChild(link);link.click();link.remove();
+      const link=document.createElement("a"); link.href=url;link.download=labelsOnly ? "barcode-labels-38x15mm.pdf" : `product-register-${new Date().toISOString().slice(0,10)}.xlsx`;document.body.appendChild(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
     }catch(e){setError(e instanceof Error?e.message:"Unable to export products.");}
-    finally{setExporting(false);}
+    finally{setExporting(null);}
   }
   async function remove() {
     if (!deleting) return;
@@ -204,9 +204,10 @@ export function InventoryTable() {
           </div>
           <div className="register-actions">
             <span className="count-pill">{count} products</span>
-            <button type="button" className="button secondary" onClick={downloadExcel} disabled={loading || exporting || !!(from && to && from>to)}>
-              <Download size={17}/>{exporting ? "Creating Excel…" : "Download Excel"}
+            <button type="button" className="button secondary" onClick={()=>downloadExcel(false)} disabled={loading || !!exporting || !!(from && to && from>to)}>
+              <Download size={17}/>{exporting === "excel" ? "Preparing Excel…" : "Download Excel"}
             </button>
+            <button type="button" className="button secondary" onClick={()=>downloadExcel(true)} disabled={loading || !!exporting || count===0 || !!(from && to && from>to)}><Printer size={17}/>{exporting === "labels" ? "Preparing labels…" : "Download barcode labels"}</button>
           </div>
         </div>
         <div className="filters">

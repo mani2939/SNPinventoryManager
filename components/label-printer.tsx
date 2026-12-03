@@ -1,4 +1,5 @@
 "use client";
+import {LABEL_WIDTH_MM,LABEL_HEIGHT_MM} from "@/lib/label-size";
 import { useState } from "react";
 import Link from "next/link";
 import { Printer } from "lucide-react";
@@ -11,10 +12,10 @@ export function LabelPrinter({
   onClose?: () => void;
 }) {
   const [copies, setCopies] = useState("1");
-  const [size, setSize] = useState("70x40");
-  const [retail, setRetail] = useState(false);
+  const size = "38x15";
+
   const [error, setError] = useState("");
-  const [width, height] = size.split("x").map(Number);
+  const width=LABEL_WIDTH_MM,height=LABEL_HEIGHT_MM;
   const count = Number(copies);
   const valid = Number.isInteger(count) && count >= 1 && count <= 1000;
   if (!product.sku || !product.barcode_svg)
@@ -67,18 +68,9 @@ export function LabelPrinter({
           </label>
           <label>
             Label size
-            <select value={size} onChange={(e) => setSize(e.target.value)}>
-              <option value="70x40">70 × 40 mm</option>
-              <option value="100x50">100 × 50 mm</option>
+            <select value={size} disabled>
+              <option value="38x15">38 × 15 mm</option>
             </select>
-          </label>
-          <label className="check-label">
-            <input
-              type="checkbox"
-              checked={retail}
-              onChange={(e) => setRetail(e.target.checked)}
-            />
-            Show retail price
           </label>
           <button
             type="button"
@@ -116,7 +108,7 @@ export function LabelPrinter({
       >
         {Array.from({ length: valid ? count : 1 }, (_, i) => (
           <article key={i} className="printed-label">
-            <ProductLabel product={product} showRetail={retail} />
+            <ProductLabel product={product} showRetail={false} />
           </article>
         ))}
       </div>

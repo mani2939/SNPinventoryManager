@@ -38,9 +38,9 @@ export async function inventoryWorkbook(products:Product[],filters:ProductFilter
   }
  }
  sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:columns.length}};
- // Dedicated sheet avoids printing the full data table. Select 70 x 40 mm stock when printing.
+ // Dedicated sheet avoids printing the full data table. Select 38 x 15 mm stock when printing.
  const labels=book.addWorksheet("Print labels");
- labels.columns=[{width:37}];
+ labels.columns=[{width:19.8}];
  labels.pageSetup={orientation:"portrait",paperSize:9,scale:100,margins:{left:0,right:0,top:0,bottom:0,header:0,footer:0}};
  labels.headerFooter={oddHeader:"",oddFooter:""};
  labels.properties.showGridLines=false;
@@ -51,16 +51,16 @@ export async function inventoryWorkbook(products:Product[],filters:ProductFilter
   const png=await printableLabelPng({...p,sku:p.sku});
   const image=book.addImage({buffer:png as unknown as ExcelJS.Buffer,extension:"png"});
   const row=sheet.getRow(i+2);row.height=145;
-  sheet.addImage(image,{tl:{col:0.04,row:row.number-1+0.03},ext:{width:400,height:180},editAs:"oneCell"});
+  sheet.addImage(image,{tl:{col:0.04,row:row.number-1+0.03},ext:{width:400,height:157.9},editAs:"oneCell"});
   labelRow++;
   labels.getCell(labelRow,1).value="";
-  labels.getRow(labelRow).height=113.4;
-  labels.addImage(image,{tl:{col:0,row:labelRow-1+0.1},ext:{width:264,height:118.8},editAs:"oneCell"});
+  labels.getRow(labelRow).height=42.52;
+  labels.addImage(image,{tl:{col:0,row:labelRow-1},ext:{width:143.62,height:56.69},editAs:"oneCell"});
   labels.getRow(labelRow).addPageBreak();
  }
  labels.pageSetup.printArea=`A1:A${Math.max(1,labelRow)}`;
  const info=book.addWorksheet("Filters");
  info.columns=[{width:28},{width:55}];
- for(const pair of [["Shapes and Pieces","Filtered product register"],["Exported at",new Date().toISOString()],["Vendor ID",filters.vendor||"All vendors"],["From",filters.from||"Any date"],["To",filters.to||"Any date"],["SKU",filters.sku||"All SKUs"],["Matching products",products.length],["Scope","All matching products across every page"],["QR content","Existing SKU"],["Order code","Purchase month – rounded-up retail GBP – monthly vendor order number"],["Label printing","Print labels: one per page at 100%. Select 70 × 40 mm label stock in Excel/printer settings; print all pages. Complete printable label in Products is the same image shown in the app."]])info.addRow(pair);
+ for(const pair of [["Shapes and Pieces","Filtered product register"],["Exported at",new Date().toISOString()],["Vendor ID",filters.vendor||"All vendors"],["From",filters.from||"Any date"],["To",filters.to||"Any date"],["SKU",filters.sku||"All SKUs"],["Matching products",products.length],["Scope","All matching products across every page"],["QR content","Existing SKU"],["Order code","Purchase month – rounded-up retail GBP – monthly vendor order number"],["Label printing","Print labels: one per page at 100%. Select 38 × 15 mm label stock in Excel/printer settings; print all pages. Complete printable label in Products is the same image shown in the app."]])info.addRow(pair);
  return book;
 }
