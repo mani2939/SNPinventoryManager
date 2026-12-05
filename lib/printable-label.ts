@@ -6,11 +6,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { labelOrderCode } from "./label-code";
 export type PrintableLabel = {sku:string;item_name:string;entry_date?:string;retail_gbp:number;order_number?:number};
-const LETTER_SPACING=3;
+const LETTER_SPACING=1;
 let fonts: {bold:Font} | undefined;
 function labelFonts() {
   return fonts ||= {
-    bold:fontkit.create(readFileSync(path.join(process.cwd(),"assets/label-fonts/LibreBodoni-Bold.ttf"))),
+    bold:fontkit.create(readFileSync(path.join(process.cwd(),"assets/invoice-fonts/DejaVuSans-Bold.ttf"))),
   };
 }
 function width(text:string,font:Font,size:number) {
@@ -34,7 +34,7 @@ function outlinedText(text:string,font:Font,size:number,x:number,y:number,maxWid
   }).join("");
   return paths;
 }
-const DETAIL_FONT_SIZE=32,TEXT_MAX_WIDTH=402;
+const DETAIL_FONT_SIZE=30,TEXT_MAX_WIDTH=402;
 function nameLines(value:string,font:Font) {
   const lines:string[]=[];let current="";
   for(const ch of value.toUpperCase()) {

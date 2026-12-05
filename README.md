@@ -347,14 +347,15 @@ Existing orders inherit their products’ rate only when all linked products agr
 
 Use **Download barcode labels** in the Product register to download only the filtered labels as a PDF, with one 38 × 15 mm page per piece of stock across all pages. Select 38 × 15 mm stock and print all pages at Actual size / 100%. The full Excel download remains available.
 
-In the Purchase Orders list, use **Print Bar codes** on an order to open all of its product labels in one print job. The view waits for every label image before opening the print dialog. Select 38 × 15 mm stock, print all pages at 100%, and turn off browser headers/footers. The button prints one label per piece: 10 products with quantity 4 produce 40 labels. The QR is fixed at the left centre with a safe inset; upright Bodoni Bold text sits on the right, with a larger SHAPES & PIECES line and smaller SKU/order/product details. Empty orders and products missing SKUs show a message instead of printing an incomplete batch.
+In the Purchase Orders list, use **Print Bar codes** on an order to open all of its product labels in one print job. The view waits for every label image before opening the print dialog. Select 38 × 15 mm stock, print all pages at 100%, and turn off browser headers/footers. The button prints one label per piece: 10 products with quantity 4 produce 40 labels. The QR is fixed at the left centre with a safe inset; upright DejaVu Sans Bold text sits on the right, with a larger SHAPES & PIECES line and smaller SKU/order/product details. Empty orders and products missing SKUs show a message instead of printing an incomplete batch.
 
 Product photos are captured from the **Take a product photo** camera control. Allow camera permission, position the product and choose **Capture photo**; the rear camera is preferred when available. Choose **Retake photo** to replace it. The camera stops when captured or closed. Photos use the existing WebP preparation and product-save/storage flow; camera access requires HTTPS and an available camera.
 
 The Order products table includes **Creation time**, shown as Unix epoch seconds from the original saved creation timestamp. The list defaults to oldest-created first. Click its header to switch between oldest and newest first; row numbers follow the selected order. **Download to Excel** exports every product in that PO, in the selected creation-time order, with all existing product fields and labels plus a numeric Creation time column.
 
 
-Product labels use the bundled SIL-licensed **Libre Bodoni Bold** face (upright),
+Product labels use the bundled **DejaVu Sans Bold** face (upright), licensed in
+`assets/invoice-fonts/LICENSE.txt`,
 converted to vector outlines before rasterization. The QR is vertically centred at
 the left with a fixed safe margin. SHAPES & PIECES is larger than the SKU, monthly
 code and item name; all text sits to the right of the QR. App previews, print labels,
@@ -369,9 +370,8 @@ rendered QR at simulated 203-dpi resolution and check content stays inside margi
 The complete label PNG is rendered at **304 × 120 dots** for 38 × 15 mm stock
 on an 8 dots/mm (nominally 203-dpi) thermal printer. Rendering to the final dot
 size happens before conversion to pure black and white, so fine strokes are not
-lost when a printer driver downsizes a much larger bitmap. Bodoni branding is
-retained, with modest outline reinforcement, extra character spacing and slightly
-larger details. The QR is not emboldened; regression tests decode the complete
+lost when a printer driver downsizes a much larger bitmap. DejaVu Sans Bold uses even strokes without Bodoni’s delicate hairlines, with
+modest outline reinforcement, light character spacing and larger brand text. The QR is not emboldened; regression tests decode the complete
 native printer bitmap directly. Browser label images use pixelated scaling to
 avoid smoothing intermediate previews.
 

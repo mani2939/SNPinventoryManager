@@ -6,9 +6,9 @@ import fontkit from '@pdf-lib/fontkit';
 import {MultiFormatReader,RGBLuminanceSource,BinaryBitmap,HybridBinarizer,BarcodeFormat,DecodeHintType} from '@zxing/library';
 import {printableLabelSvg,printableLabelPng} from '../lib/printable-label';
 const sample={sku:'JAR-NZAG-971',item_name:'Bracelet',entry_date:'2026-12-05',retail_gbp:28,order_number:7};
-test('labels use bundled upright Bodoni Bold outlines with no installed-font dependency',async()=>{
- const font=fontkit.create(readFileSync('assets/label-fonts/LibreBodoni-Bold.ttf'));
- assert.equal(font.familyName,'Libre Bodoni');assert.equal(font.subfamilyName,'Bold');assert.equal(font.italicAngle,0);
+test('labels use bundled upright DejaVu Sans Bold outlines with no installed-font dependency',async()=>{
+ const font=fontkit.create(readFileSync('assets/invoice-fonts/DejaVuSans-Bold.ttf'));
+ assert.equal(font.familyName,'DejaVu Sans');assert.equal(font.subfamilyName,'Bold');assert.equal(font.italicAngle,0);
  const svg=printableLabelSvg(sample);assert.doesNotMatch(svg,/<text\b|font-family|<style\b/);assert.match(svg,/<path transform="translate/);
  const png=await printableLabelPng(sample);const metadata=await sharp(png).metadata();assert.equal(metadata.width,304);assert.equal(metadata.height,120);assert.equal(metadata.density,203);
  const {data}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});assert.ok(data.some(v=>v===0));assert.ok(data.every(v=>v===0||v===255),'No faint grey label pixels');
