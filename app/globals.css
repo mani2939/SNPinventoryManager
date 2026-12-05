@@ -1873,3 +1873,6 @@ tbody tr:hover {
 .po-date-cell {min-width:180px;max-width:280px;}
 .po-date-cell input {width:145px;}
 .po-date-cell small {display:block;white-space:normal;margin-top:5px;}
+
+/* Keep the native thermal-printer bitmap crisp when the print compositor scales it. */
+.complete-product-label {image-rendering:pixelated;}

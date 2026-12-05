@@ -362,3 +362,22 @@ batch PDFs and embedded Excel labels share this renderer. Images use solid black
 and white pixels for thermal printing. Keep printer scaling at 100% / actual size.
 The QR's data, SKU allocation and label dimensions remain unchanged. Tests decode a
 rendered QR at simulated 203-dpi resolution and check content stays inside margins.
+
+
+### TE244 print profile
+
+The complete label PNG is rendered at **304 × 120 dots** for 38 × 15 mm stock
+on an 8 dots/mm (nominally 203-dpi) thermal printer. Rendering to the final dot
+size happens before conversion to pure black and white, so fine strokes are not
+lost when a printer driver downsizes a much larger bitmap. Bodoni branding is
+retained, with modest outline reinforcement, extra character spacing and slightly
+larger details. The QR is not emboldened; regression tests decode the complete
+native printer bitmap directly. Browser label images use pixelated scaling to
+avoid smoothing intermediate previews.
+
+Print downloaded label PDFs at Actual size / 100%, using 38 × 15 mm stock.
+For a trial on a TE244, reduce speed to around 2 inches/second, increase darkness
+in small steps, and choose black-and-white/no halftoning if the driver offers it.
+Use a ribbon suitable for the label material; persistent blank lines in a printer
+self-test require checking the ribbon/head/platen rather than changing the font.
+Physical print quality still depends on the ribbon, stock, printer and driver.

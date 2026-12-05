@@ -1,4 +1,4 @@
-import {LABEL_SVG_WIDTH,LABEL_SVG_HEIGHT} from "./label-size";
+import {LABEL_SVG_WIDTH,LABEL_SVG_HEIGHT,LABEL_PRINT_WIDTH,LABEL_PRINT_HEIGHT} from "./label-size";
 import bwipjs from "bwip-js/node";
 import sharp from "sharp";
 import fontkit, { type Font } from "@pdf-lib/fontkit";
@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { labelOrderCode } from "./label-code";
 export type PrintableLabel = {sku:string;item_name:string;entry_date?:string;retail_gbp:number;order_number?:number};
+const LETTER_SPACING=3;
 let fonts: {bold:Font} | undefined;
 function labelFonts() {
   return fonts ||= {
@@ -13,26 +14,27 @@ function labelFonts() {
   };
 }
 function width(text:string,font:Font,size:number) {
-  return font.layout(text).positions.reduce((sum,p)=>sum+p.xAdvance,0)*size/font.unitsPerEm;
+  return font.layout(text).positions.reduce((sum,p)=>sum+p.xAdvance,0)*size/font.unitsPerEm+Math.max(0,text.length-1)*LETTER_SPACING;
 }
 // Convert glyphs to paths: librsvg/sharp never needs installed system fonts.
 function outlinedText(text:string,font:Font,size:number,x:number,y:number,maxWidth:number,center=false) {
   const run=font.layout(text);
   const actualWidth=width(text,font,size);
-  size*=Math.min(1,maxWidth/Math.max(actualWidth,1));
+  const fit=Math.min(1,maxWidth/Math.max(actualWidth,1));
+  size*=fit;
   const scale=size/font.unitsPerEm;
-  if(center)x-=width(text,font,size)/2;
+  if(center)x-=actualWidth*fit/2;
   let penX=0,penY=0;
   const paths=run.glyphs.map((glyph,i)=>{
     const p=run.positions[i];
     const d=glyph.path.toSVG();
-    const result=`<path transform="translate(${x+(penX+p.xOffset)*scale} ${y-(penY+p.yOffset)*scale}) scale(${scale} ${-scale})" d="${d}"/>`;
+    const result=`<path transform="translate(${x+(penX+p.xOffset)*scale+i*LETTER_SPACING*fit} ${y-(penY+p.yOffset)*scale}) scale(${scale} ${-scale})" stroke="black" stroke-width="0.2" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${d}"/>`;
     penX+=p.xAdvance;penY+=p.yAdvance;
     return result;
   }).join("");
   return paths;
 }
-const DETAIL_FONT_SIZE=30,TEXT_MAX_WIDTH=402;
+const DETAIL_FONT_SIZE=32,TEXT_MAX_WIDTH=402;
 function nameLines(value:string,font:Font) {
   const lines:string[]=[];let current="";
   for(const ch of value.toUpperCase()) {
@@ -56,5 +58,5 @@ export function printableLabelSvg(p:PrintableLabel) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${details}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
-  return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).flatten({background:"white"}).threshold(180).png().toBuffer();
+  return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).resize(LABEL_PRINT_WIDTH,LABEL_PRINT_HEIGHT,{kernel:"lanczos3"}).flatten({background:"white"}).threshold(180).withMetadata({density:203}).png().toBuffer();
 }

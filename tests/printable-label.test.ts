@@ -10,23 +10,23 @@ test('labels use bundled upright Bodoni Bold outlines with no installed-font dep
  const font=fontkit.create(readFileSync('assets/label-fonts/LibreBodoni-Bold.ttf'));
  assert.equal(font.familyName,'Libre Bodoni');assert.equal(font.subfamilyName,'Bold');assert.equal(font.italicAngle,0);
  const svg=printableLabelSvg(sample);assert.doesNotMatch(svg,/<text\b|font-family|<style\b/);assert.match(svg,/<path transform="translate/);
- const png=await printableLabelPng(sample);const metadata=await sharp(png).metadata();assert.equal(metadata.width,1368);assert.equal(metadata.height,540);
+ const png=await printableLabelPng(sample);const metadata=await sharp(png).metadata();assert.equal(metadata.width,304);assert.equal(metadata.height,120);assert.equal(metadata.density,203);
  const {data}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});assert.ok(data.some(v=>v===0));assert.ok(data.every(v=>v===0||v===255),'No faint grey label pixels');
  // The brand is larger than the three detail rows and remains beside the QR.
- const band=async(top:number,height:number)=>{const {data,info}=await sharp(png).extract({left:510,top,width:810,height}).greyscale().raw().toBuffer({resolveWithObject:true});let min=info.height,max=-1;for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++)if(data[y*info.width+x]<100){min=Math.min(min,y);max=Math.max(max,y);}return max-min+1;};
- assert.ok(await band(75,100)>await band(200,75));
+ const band=async(top:number,height:number)=>{const {data,info}=await sharp(png).extract({left:112,top,width:188,height}).greyscale().raw().toBuffer({resolveWithObject:true});let min=info.height,max=-1;for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++)if(data[y*info.width+x]<100){min=Math.min(min,y);max=Math.max(max,y);}return max-min+1;};
+ assert.ok(await band(15,26)>await band(44,21));
 });
 test('QR stays left-centred and all artwork has safe print margins for short and long names',async()=>{
  for(const item_name of ['Bracelet','A long necklace description with many details','<script> & jewellery with extra long description '.repeat(4)]){
   const svg=printableLabelSvg({...sample,item_name});assert.doesNotMatch(svg,/<script|<text\b|NaN|Infinity/);assert.match(svg,/<svg x="24" y="27" width="216" height="216"/);
   const {data,info}=await sharp(await printableLabelPng({...sample,item_name})).greyscale().raw().toBuffer({resolveWithObject:true});let minX=info.width,maxX=0,minY=info.height,maxY=0;
   for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++)if(data[y*info.width+x]<100){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-  assert.ok(minX>=40&&maxX<info.width-40&&minY>=40&&maxY<info.height-40,`${item_name}: artwork clipped`);
+  assert.ok(minX>=8&&maxX<info.width-8&&minY>=8&&maxY<info.height-8,`${item_name}: artwork clipped`);
  }
 });
-test('QR still decodes the saved SKU at typical 203-dpi thermal print resolution',async()=>{
+test('QR decodes directly from the native 304x120 printer bitmap without resizing',async()=>{
  const png=await printableLabelPng(sample);
- const {data,info}=await sharp(png).extract({left:48,top:54,width:432,height:432}).resize(96,96,{kernel:'nearest'}).greyscale().raw().toBuffer({resolveWithObject:true});
+ const {data,info}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});
  const reader=new MultiFormatReader();const hints=new Map();hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.QR_CODE]);reader.setHints(hints);
  const decoded=reader.decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(new Uint8ClampedArray(data),info.width,info.height))),hints);assert.equal(decoded.getText(),sample.sku);
 });
