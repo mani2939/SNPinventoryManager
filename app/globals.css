@@ -1874,5 +1874,5 @@ tbody tr:hover {
 .po-date-cell input {width:145px;}
 .po-date-cell small {display:block;white-space:normal;margin-top:5px;}
 
-/* Keep the native thermal-printer bitmap crisp when the print compositor scales it. */
-.complete-product-label {image-rendering:pixelated;}
+/* Labels are vector SVGs; preserve normal browser rendering. */
+.complete-product-label {image-rendering:auto;}

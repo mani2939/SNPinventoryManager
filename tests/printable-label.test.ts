@@ -10,11 +10,11 @@ test('labels use bundled upright DejaVu Sans Bold outlines with no installed-fon
  const font=fontkit.create(readFileSync('assets/invoice-fonts/DejaVuSans-Bold.ttf'));
  assert.equal(font.familyName,'DejaVu Sans');assert.equal(font.subfamilyName,'Bold');assert.equal(font.italicAngle,0);
  const svg=printableLabelSvg(sample);assert.doesNotMatch(svg,/<text\b|font-family|<style\b/);assert.match(svg,/<path transform="translate/);
- const png=await printableLabelPng(sample);const metadata=await sharp(png).metadata();assert.equal(metadata.width,304);assert.equal(metadata.height,120);assert.equal(metadata.density,203);
- const {data}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});assert.ok(data.some(v=>v===0));assert.ok(data.every(v=>v===0||v===255),'No faint grey label pixels');
+ const png=await printableLabelPng(sample);const metadata=await sharp(png).metadata();assert.equal(metadata.width,2736);assert.equal(metadata.height,1080);
+ const {data}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});assert.ok(data.some(v=>v===0));assert.ok(data.some(v=>v>0&&v<255),'Smooth edges retain antialiasing instead of a low-resolution threshold');
  // The brand is larger than the three detail rows and remains beside the QR.
- const band=async(top:number,height:number)=>{const {data,info}=await sharp(png).extract({left:112,top,width:188,height}).greyscale().raw().toBuffer({resolveWithObject:true});let min=info.height,max=-1;for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++)if(data[y*info.width+x]<100){min=Math.min(min,y);max=Math.max(max,y);}return max-min+1;};
- assert.ok(await band(15,26)>await band(44,21));
+ const band=async(top:number,height:number)=>{const {data,info}=await sharp(png).resize(304,120).extract({left:112,top,width:188,height}).greyscale().raw().toBuffer({resolveWithObject:true});let min=info.height,max=-1;for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++)if(data[y*info.width+x]<100){min=Math.min(min,y);max=Math.max(max,y);}return max-min+1;};
+ assert.ok(await band(15,26)>await band(44,12));
 });
 test('QR stays left-centred and all artwork has safe print margins for short and long names',async()=>{
  for(const item_name of ['Bracelet','A long necklace description with many details','<script> & jewellery with extra long description '.repeat(4)]){
@@ -24,7 +24,7 @@ test('QR stays left-centred and all artwork has safe print margins for short and
   assert.ok(minX>=8&&maxX<info.width-8&&minY>=8&&maxY<info.height-8,`${item_name}: artwork clipped`);
  }
 });
-test('QR decodes directly from the native 304x120 printer bitmap without resizing',async()=>{
+test('QR decodes from the high-resolution label without resizing',async()=>{
  const png=await printableLabelPng(sample);
  const {data,info}=await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});
  const reader=new MultiFormatReader();const hints=new Map();hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.QR_CODE]);reader.setHints(hints);

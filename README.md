@@ -359,25 +359,16 @@ Product labels use the bundled **DejaVu Sans Bold** face (upright), licensed in
 converted to vector outlines before rasterization. The QR is vertically centred at
 the left with a fixed safe margin. SHAPES & PIECES is larger than the SKU, monthly
 code and item name; all text sits to the right of the QR. App previews, print labels,
-batch PDFs and embedded Excel labels share this renderer. Images use solid black
-and white pixels for thermal printing. Keep printer scaling at 100% / actual size.
+batch PDFs and embedded Excel labels share this renderer. PDF and browser labels retain vector outlines. Keep printer scaling at 100% / actual size.
 The QR's data, SKU allocation and label dimensions remain unchanged. Tests decode a
-rendered QR at simulated 203-dpi resolution and check content stays inside margins.
+rendered high-resolution QR and check content stays inside margins.
 
 
-### TE244 print profile
+### Resolution-independent labels
 
-The complete label PNG is rendered at **304 × 120 dots** for 38 × 15 mm stock
-on an 8 dots/mm (nominally 203-dpi) thermal printer. Rendering to the final dot
-size happens before conversion to pure black and white, so fine strokes are not
-lost when a printer driver downsizes a much larger bitmap. DejaVu Sans Bold uses even strokes without Bodoni’s delicate hairlines, with
-modest outline reinforcement, light character spacing and larger brand text. The QR is not emboldened; regression tests decode the complete
-native printer bitmap directly. Browser label images use pixelated scaling to
-avoid smoothing intermediate previews.
-
-Print downloaded label PDFs at Actual size / 100%, using 38 × 15 mm stock.
-For a trial on a TE244, reduce speed to around 2 inches/second, increase darkness
-in small steps, and choose black-and-white/no halftoning if the driver offers it.
-Use a ribbon suitable for the label material; persistent blank lines in a printer
-self-test require checking the ribbon/head/platen rather than changing the font.
-Physical print quality still depends on the ribbon, stock, printer and driver.
+Browser previews and print labels use outlined vector SVGs. Downloaded label PDFs
+contain vector glyphs and QR paths, so zooming does not expose a low-resolution
+bitmap. Excel embeds a 2736 × 1080 PNG with smooth edges. The label renderer does
+not impose a 203-dpi pixel grid, binary threshold or pixelated display scaling.
+Print fresh downloads at Actual size / 100%, using 38 × 15 mm stock. Physical
+print quality still depends on the printer, stock, ribbon and driver settings.

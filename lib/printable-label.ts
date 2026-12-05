@@ -1,4 +1,4 @@
-import {LABEL_SVG_WIDTH,LABEL_SVG_HEIGHT,LABEL_PRINT_WIDTH,LABEL_PRINT_HEIGHT} from "./label-size";
+import {LABEL_SVG_WIDTH,LABEL_SVG_HEIGHT} from "./label-size";
 import bwipjs from "bwip-js/node";
 import sharp from "sharp";
 import fontkit, { type Font } from "@pdf-lib/fontkit";
@@ -58,5 +58,14 @@ export function printableLabelSvg(p:PrintableLabel) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" viewBox="0 0 ${LABEL_SVG_WIDTH} ${LABEL_SVG_HEIGHT}"><rect width="${LABEL_SVG_WIDTH}" height="${LABEL_SVG_HEIGHT}" fill="white"/><g fill="black">${title}${qr}${details}</g></svg>`;
 }
 export async function printableLabelPng(p:PrintableLabel) {
-  return sharp(Buffer.from(printableLabelSvg(p)),{density:144}).resize(LABEL_PRINT_WIDTH,LABEL_PRINT_HEIGHT,{kernel:"lanczos3"}).flatten({background:"white"}).threshold(180).withMetadata({density:203}).png().toBuffer();
+  return sharp(Buffer.from(printableLabelSvg(p)),{density:288}).flatten({background:"white"}).png().toBuffer();
+}
+
+// All geometry remains vector in PDFs; no device-specific pixel grid or threshold.
+export function printableLabelVectorPaths(p:PrintableLabel) {
+ const svg=printableLabelSvg(p);
+ const glyphs=Array.from(svg.matchAll(/<path transform="translate\(([^ ]+) ([^)]+)\) scale\(([^ ]+) ([^)]+)\)"[^>]* d="([^"]*)"/g),m=>({x:Number(m[1]),y:Number(m[2]),scale:Number(m[3]),d:m[5]}));
+ const qr=svg.match(/<svg x="24"[^>]*viewBox="0 0 (\d+) (\d+)"[^>]*>([\s\S]*?)<\/svg>/);
+ if(!qr||!glyphs.length)throw new Error("Invalid vector label geometry");
+ return {glyphs,qr:{size:Number(qr[1]),paths:Array.from(qr[3].matchAll(/<path d="([^"]*)"/g),m=>m[1])}};
 }
