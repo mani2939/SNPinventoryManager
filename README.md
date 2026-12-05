@@ -351,7 +351,7 @@ In the Purchase Orders list, use **Print Bar codes** on an order to open all of 
 
 Product photos are captured from the **Take a product photo** camera control. Allow camera permission, position the product and choose **Capture photo**; the rear camera is preferred when available. Choose **Retake photo** to replace it. The camera stops when captured or closed. Photos use the existing WebP preparation and product-save/storage flow; camera access requires HTTPS and an available camera.
 
-The Order products table includes **Creation time**, shown as Unix epoch seconds from the original saved creation timestamp. Click its header to switch between oldest and newest first; row numbers follow the selected order. **Download to Excel** exports every product in that PO, in the selected creation-time order, with all existing product fields and labels plus a numeric Creation time column.
+The Order products table includes **Creation time**, shown as Unix epoch seconds from the original saved creation timestamp. The list defaults to oldest-created first. Click its header to switch between oldest and newest first; row numbers follow the selected order. **Download to Excel** exports every product in that PO, in the selected creation-time order, with all existing product fields and labels plus a numeric Creation time column.
 
 
 Product labels use the bundled SIL-licensed **Libre Bodoni Bold** face (upright),

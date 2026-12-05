@@ -10,7 +10,7 @@ export default async function Page({params,searchParams}:{params:Promise<{id:str
  const {id}=await params;if(!z.string().uuid().safeParse(id).success)notFound();
  const po=await getPurchaseOrder(id);if(!po)notFound();
  const {products,totals}=await listProducts({purchase_order:id,page:1},true);
- const creation=(await searchParams).creation==="asc"?"asc":"desc";
+ const creation=(await searchParams).creation==="desc"?"desc":"asc";
  const orderedProducts=sortProductsByCreation(products,creation);
  return <><div className="page-heading"><div><span className="eyebrow">PURCHASE ORDER</span><h1>{po.code}</h1><p className="muted">{po.supplier_name} · {displayDate(po.order_date)} · {po.discount_percent}% discount · {po.shipping_percent}% shipping{po.exchange_rate?` · £1 = ₹${po.exchange_rate}`:" · Exchange rate not set"}</p></div><Link className="button primary" href={po.exchange_rate?`/purchase-orders/${id}/products/new`:"/purchase-orders"}>{po.exchange_rate?"Add product":"Set exchange rate in PO list"}</Link></div>
  <section className="card po-summary"><div><span>Supplier</span><strong>{po.supplier_name}</strong><small>{po.code}</small></div><div><span>Products / pieces</span><strong>{products.length} / {totals.quantity}</strong></div><div><span>Purchase total without shipping · INR</span><strong>{money(totals.total_after_discount,'INR')}</strong></div><div><span>Purchase total · INR</span><strong>{money(totals.final_total_inr,'INR')}</strong></div><div><span>Purchase total · GBP</span><strong>{money(totals.batch_gbp,'GBP')}</strong></div></section>
