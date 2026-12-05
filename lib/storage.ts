@@ -1,4 +1,5 @@
 import "server-only";
+import {photoBackend,savePrivatePhoto,verifyPrivatePhoto,privatePhotoResponse,removePrivatePhoto} from "./product-photo-storage";
 import {
   S3Client,
   PutObjectCommand,
@@ -39,11 +40,15 @@ function localPath(key: string) {
   if (!validKey(key)) throw new HttpError("Invalid photo key.");
   return path.join(process.cwd(), ".demo-data", key);
 }
+function backend(){
+  try{return photoBackend(process.env,demoMode());}
+  catch(error){throw new HttpError((error as Error).message,503);}
+}
 export async function prepareUpload(size: number) {
   if (size <= 0 || size > maxSize)
     throw new HttpError("Photo must be under 2 MB after resizing.");
   const key = `products/${randomUUID()}.webp`;
-  if (demoMode())
+  if (backend() !== "peasoup")
     return {
       key,
       url: `/api/uploads?key=${encodeURIComponent(key)}`,
@@ -69,6 +74,13 @@ function isWebp(bytes: Uint8Array) {
     b.subarray(8, 12).toString() === "WEBP"
   );
 }
+export async function saveUploadedPhoto(key:string,bytes:Buffer){
+  const storage=backend();
+  if(storage==="demo")return saveDemoPhoto(key,bytes);
+  if(storage!=="blob")throw new HttpError("Use the signed storage upload URL.",403);
+  if(!validKey(key)||!bytes.length||bytes.length>maxSize||!isWebp(bytes))throw new HttpError("Upload a valid WebP photo under 2 MB.");
+  await savePrivatePhoto(key,bytes);
+}
 export async function saveDemoPhoto(key: string, bytes: Buffer) {
   if (!demoMode()) throw new HttpError("Local photo storage is disabled.", 403);
   if (bytes.length > maxSize || !isWebp(bytes))
@@ -83,6 +95,10 @@ export async function verifyPhoto(key: string) {
     const b = await readFile(localPath(key));
     if (!isWebp(b) || b.length > maxSize) throw new HttpError("Invalid photo.");
     return;
+  }
+  if(backend()==="blob"){
+    try{await verifyPrivatePhoto(key);return;}
+    catch(error){if(/^(Photo |Invalid photo)/.test((error as Error).message))throw new HttpError((error as Error).message);throw error;}
   }
   const { client, bucket } = s3();
   const head = await client.send(
@@ -108,6 +124,7 @@ export async function photoResponse(key: string) {
         "Cache-Control": "private, no-store",
       },
     });
+  if(backend()==="blob")return privatePhotoResponse(key);
   const { client, bucket } = s3();
   const r = await client.send(
     new GetObjectCommand({ Bucket: bucket, Key: key }),
@@ -122,6 +139,7 @@ export async function photoResponse(key: string) {
 }
 export async function removePhoto(key: string) {
   if (demoMode()) return; // Local demo files are removed when .demo-data is reset.
+  if(backend()==="blob"){await removePrivatePhoto(key);return;}
   const { client, bucket } = s3();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }

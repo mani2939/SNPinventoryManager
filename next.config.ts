@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
-  outputFileTracingIncludes: {"/api/products/labels": ["./assets/invoice-fonts/*"], "/api/product-label": ["./assets/invoice-fonts/*"], "/api/products/export": ["./assets/invoice-fonts/*"], "/api/invoices/**": ["./assets/invoice-fonts/*", "./assets/invoice-logo.png"]},
+  outputFileTracingIncludes: {"/api/products/labels": ["./assets/invoice-fonts/*", "./assets/label-fonts/*"], "/api/product-label": ["./assets/invoice-fonts/*", "./assets/label-fonts/*"], "/api/products/export": ["./assets/invoice-fonts/*", "./assets/label-fonts/*"], "/api/invoices/**": ["./assets/invoice-fonts/*", "./assets/invoice-logo.png"]},
   allowedDevOrigins: ["127.0.0.1"],
   async headers() {
     return [

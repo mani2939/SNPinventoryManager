@@ -1,6 +1,6 @@
 # Shapes & Pieces Inventory
 
-A Vercel-ready jewellery inventory app using Next.js 16.3.8, React 19.3, TypeScript, Neon PostgreSQL and PeaSoup S3-compatible object storage. The supplied Shapes and Pieces logo is included, with a navy, rose-gold, pink and blue interface.
+A Vercel-ready jewellery inventory app using Next.js 16.3.8, React 19.3, TypeScript, Neon PostgreSQL and private Vercel Blob (or PeaSoup S3-compatible object storage). The supplied Shapes and Pieces logo is included, with a navy, rose-gold, pink and blue interface.
 
 ## Included
 
@@ -109,7 +109,24 @@ This reads the Neon `DATABASE_URL` from `.env.local`, uses each older product's 
 
 If you already have live Supabase inventory, back up and transfer the app's `vendors`, `settings` and `products` tables into Neon **before** applying this migration, retaining IDs and saved monetary values. Use an owner-owned schema and remove provider-specific role grants/policies from the export; do not transfer Supabase Auth or Storage schemas. Apply this migration, run the backfill, update Vercel's database credential, and check row counts and a sample of photos/prices. Product photos remain in the same PeaSoup bucket. Existing sessions should be revoked by rotating `SESSION_SECRET` during the switch.
 
-## Connect PeaSoup
+## Product photo storage
+
+The app uses the already connected **private Vercel Blob** store when `BLOB_STORE_ID`
+(or `BLOB_READ_WRITE_TOKEN`) is available and a complete PeaSoup configuration is not.
+Connected Vercel projects use short-lived OIDC credentials automatically. No Blob
+credential is sent to the browser. Compressed photos (up to 2 MB) upload through the
+authenticated, same-origin app route, avoiding bucket CORS requirements on Android
+and iPhone. Reads remain authenticated, and replacing/deleting a photo removes the
+stored object. Complete existing PeaSoup configurations retain their original backend.
+If neither backend is configured, the upload endpoint explains the missing storage
+configuration instead of reporting a generic server error.
+
+Vercel runs the regression suite before building/migrating. For Blob deployments,
+the prebuild also uploads, verifies and deletes one synthetic 1-pixel WebP before
+releasing the deployment; it never creates or changes a product record. A failed
+round trip stops deployment. No image-expiration policy is applied to inventory photos.
+
+## Connect PeaSoup (alternative)
 
 Use a private S3-compatible PeaSoup bucket. Obtain the following from your account or provider:
 
@@ -193,7 +210,7 @@ A wrong username/password still returns 401; excessive attempts still return 429
 
 1. Upload this source to a private GitHub/GitLab/Bitbucket repository, without `.env.local`, `.demo-data`, `.next` or `node_modules`.
 2. Import the repository in Vercel. Use the **Next.js** framework preset, repository root, Node.js **24.x**, `npm ci` for install, and `npm run build` for build. Leave the Output Directory at the Next.js default.
-3. Add all Neon, PeaSoup, username, password hash, session-secret and customer-encryption-key variables from `.env.example` to Vercel's Production environment. Add them to Preview only if previews should use those services. Prefer separate data/services for previews.
+3. Connect a private Vercel Blob store (or configure PeaSoup), then add the Neon, username, password hash, session-secret and customer-encryption-key variables from `.env.example` to Vercel's Production environment. Add them to Preview only if previews should use those services. Prefer separate data/services for previews.
 4. Set `DEMO_MODE=false` (or omit it). Do not manually set `NODE_ENV` or `VERCEL`.
 5. Commit the updated source, including `vercel.json` and `scripts/migrate.mjs`, and deploy. Watch for `Database schema verified: 9 app tables` in the build logs. Configure PeaSoup CORS for the deployment hostname. Redeploy after environment-variable changes.
 6. Sign in, add your actual vendors, create a Purchase Order with its exchange rate, and add a product with a camera photo. Refresh and verify that the entry and photo persist.
@@ -314,7 +331,7 @@ Labels show SHAPES & PIECES, a QR containing the existing SKU, the existing SKU 
 
 Use **Download Excel** at the top right of the Product register. The workbook includes every matching product across all pages, using the current vendor, purchase-date and SKU filters. Products contains stored product details and pricing, SKU, embedded QR and Code 128 images, monthly order number and month–retail–order code. Filters records the selection and export time. Purchase dates and amounts remain sortable Excel values. Product photos are referenced by their storage key.
 
-The **Complete printable label** column embeds the same rendered label image used by the app: company heading, QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per piece of stock and a page break after each label. Select 38 × 15 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. The Products sheet keeps one row per product; the Print labels sheet repeats its label according to quantity.
+The **Complete printable label** column embeds the same rendered label image used by the app: larger company text beside the left-centred QR, SKU, month–retail–order code and item name. For a batch, print the **Print labels** sheet, which contains one label per piece of stock and a page break after each label. Select 38 × 15 mm stock in Excel and the printer driver, set scaling to 100% and print all pages. The Products sheet keeps one row per product; the Print labels sheet repeats its label according to quantity.
 
 ## Purchase orders
 
@@ -330,8 +347,18 @@ Existing orders inherit their products’ rate only when all linked products agr
 
 Use **Download barcode labels** in the Product register to download only the filtered labels as a PDF, with one 38 × 15 mm page per piece of stock across all pages. Select 38 × 15 mm stock and print all pages at Actual size / 100%. The full Excel download remains available.
 
-In the Purchase Orders list, use **Print Bar codes** on an order to open all of its product labels in one print job. The view waits for every label image before opening the print dialog. Select 38 × 15 mm stock, print all pages at 100%, and turn off browser headers/footers. The button prints one label per piece: 10 products with quantity 4 produce 40 labels. QR and text artwork is centred within each label. Empty orders and products missing SKUs show a message instead of printing an incomplete batch.
+In the Purchase Orders list, use **Print Bar codes** on an order to open all of its product labels in one print job. The view waits for every label image before opening the print dialog. Select 38 × 15 mm stock, print all pages at 100%, and turn off browser headers/footers. The button prints one label per piece: 10 products with quantity 4 produce 40 labels. The QR is fixed at the left centre with a safe inset; upright Bodoni Bold text sits on the right, with a larger SHAPES & PIECES line and smaller SKU/order/product details. Empty orders and products missing SKUs show a message instead of printing an incomplete batch.
 
 Product photos are captured from the **Take a product photo** camera control. Allow camera permission, position the product and choose **Capture photo**; the rear camera is preferred when available. Choose **Retake photo** to replace it. The camera stops when captured or closed. Photos use the existing WebP preparation and product-save/storage flow; camera access requires HTTPS and an available camera.
 
 The Order products table includes **Creation time**, shown as Unix epoch seconds from the original saved creation timestamp. Click its header to switch between oldest and newest first; row numbers follow the selected order. **Download to Excel** exports every product in that PO, in the selected creation-time order, with all existing product fields and labels plus a numeric Creation time column.
+
+
+Product labels use the bundled SIL-licensed **Libre Bodoni Bold** face (upright),
+converted to vector outlines before rasterization. The QR is vertically centred at
+the left with a fixed safe margin. SHAPES & PIECES is larger than the SKU, monthly
+code and item name; all text sits to the right of the QR. App previews, print labels,
+batch PDFs and embedded Excel labels share this renderer. Images use solid black
+and white pixels for thermal printing. Keep printer scaling at 100% / actual size.
+The QR's data, SKU allocation and label dimensions remain unchanged. Tests decode a
+rendered QR at simulated 203-dpi resolution and check content stays inside margins.

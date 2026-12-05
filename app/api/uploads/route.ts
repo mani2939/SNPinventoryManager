@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { guard, failure, HttpError } from "@/lib/http";
-import { prepareUpload, saveDemoPhoto } from "@/lib/storage";
-import { demoMode } from "@/lib/auth";
+import { prepareUpload, saveUploadedPhoto } from "@/lib/storage";
+
 export async function POST(req: NextRequest) {
   try {
     await guard(req);
@@ -17,8 +17,6 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     await guard(req);
-    if (!demoMode())
-      throw new HttpError("Use the signed storage upload URL.", 403);
     const key = req.nextUrl.searchParams.get("key") || "";
     if (Number(req.headers.get("content-length")) > 2097152)
       throw new HttpError("Photo is too large.");
@@ -36,7 +34,7 @@ export async function PUT(req: NextRequest) {
       }
       chunks.push(value);
     }
-    await saveDemoPhoto(key, Buffer.concat(chunks));
+    await saveUploadedPhoto(key, Buffer.concat(chunks));
     return NextResponse.json({ ok: true });
   } catch (e) {
     return failure(e);
